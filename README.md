@@ -88,6 +88,38 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
 
+## Tools of an agent
+
+Two places decide what an agent can do:
+
+1. **Our server** decides which of our tools each chat has. `EXPENSE_CHAT` in `compose.yaml` gives an agent its
+   address, and `tools.py` gives that address its tools: `_add_shared_tools` for the group, `_add_personal_tools` for
+   the private chats, `_add_read_tools` for all. To add a tool, write a function with `@server.tool()` in one of them,
+   and add its name to the lists in `tests/test_tools.py`. Its docstring and the descriptions of its arguments tell the
+   model what it does. A tool that saves something must ask first, as the others do with a proposal and a card.
+2. **Hermes** decides which servers and which of its own tools an agent can use, with the list
+   `platform_toolsets.telegram` in `agents/config.yaml`:
+
+   | To give the agents | Write |
+   |---|---|
+   | Another MCP server | Its address under `mcp_servers`, and its name in the list |
+   | Only some tools of a server | `tools: {include: [<names>]}` under that server |
+   | A toolset of Hermes, such as `web` | Its name in the list. Some also need a key |
+
+   Always keep `expenses` in the list: if it names no server, Hermes adds them all.
+
+`config.yaml` is the same for the three agents. To give something to only one of them, make a copy of the file, and
+mount the copy for that agent in `compose.yaml`.
+
+Be careful with toolsets like `terminal`, `file` and `code_execution`: they run commands and change files in the
+container of the agent, and our cards do not cover them.
+
+To see which of our tools an agent gets:
+
+```bash
+docker compose exec shared hermes mcp test expenses
+```
+
 ## Development
 
 The server is a Python project of its own, in `expense-mcp/`. In `expense-mcp/expense_mcp/`:
