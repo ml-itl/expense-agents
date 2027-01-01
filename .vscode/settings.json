@@ -1,0 +1,5 @@
+{
+    // The Python project is in expense-mcp/, not at the root.
+    "python.defaultInterpreterPath": "${workspaceFolder}/expense-mcp/.venv/bin/python",
+    "python.testing.cwd": "${workspaceFolder}/expense-mcp"
+}
