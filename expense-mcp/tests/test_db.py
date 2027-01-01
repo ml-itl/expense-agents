@@ -30,6 +30,15 @@ def test_card_and_database_round_the_shares_in_the_same_way(env, read):
     assert read("SELECT share_reference, share_other FROM expenses") == [(5.01, 5)]
 
 
+def test_card_and_database_use_the_same_share_factor(env, database, read):
+    with closing(sqlite3.connect(database)) as connection, connection:
+        connection.execute("UPDATE categories SET share_factor = 0.33333333")
+    phone = Chat(env)
+    phone.call("add_shared_expense", **GROCERIES | {"amount": 30_000})
+    assert phone.cards[0].endswith("Anna 9.999,00 / Bruno 20.001,00")
+    assert read("SELECT share_reference, share_other FROM expenses") == [(9999, 20001)]
+
+
 # Failures
 
 

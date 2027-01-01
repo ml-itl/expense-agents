@@ -81,15 +81,16 @@ SQLite is enough here: two people, one computer, and a backup that is one file. 
 worth it when the database must be on another machine, or when other apps must read it. In exchange, there is one more
 service to run or to rent.
 
-`db.py` uses SQLAlchemy, so its queries also work on Postgres: we tried them on version 17. Django would bring the same,
-but it is made for websites, and the admin page of the old bot already uses SQLAlchemy. A move has to change:
+`db.py` uses SQLAlchemy, so its queries also work on Postgres 17, once the tables are changed as below: we tried them.
+Django has an admin page of its own, but the old bot already has one, made with SQLAlchemy. A move to Postgres has to:
 
-- in `models.py`, the two shares that the database computes. Postgres must store them, and cannot compute one from the
-  other;
-- in `db.py`, how the database is opened, and how its tables are read for the model;
-- `queries.py`: the model would write SQL for Postgres, with a read-only user and a time limit of the database;
-- `backups.py`, which copies a SQLite file;
-- the admin page, which opens the same file.
+- copy the data, and let the server open a database that is not a file: `config.py`, `connect` and `read_schema` in
+  `db.py`, and the tests;
+- change how the database computes the two shares, in `models.py`. Postgres 17 must store them, and cannot compute one
+  from the other. It also needs `BIGINT`: with `INTEGER`, an expense above about 2,147 euros can fail;
+- let the model write SQL for Postgres, with a read-only user and a time limit: `queries.py` and `tools.py`;
+- replace `backups.py`, which copies a SQLite file;
+- change the admin page, which opens the same file.
 
 ## Good to know
 
