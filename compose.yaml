@@ -13,8 +13,8 @@ x-service: &service
 
 x-agent: &agent
   <<: *service
-  # Hermes changes daily: test again before changing the version.
-  image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
+  build: ./agents
+  image: expense-agents-hermes
   # Compose cannot check an env file. Without a value, Hermes would stay silent, work in any group, or
   # choose a model by itself.
   command:
@@ -71,6 +71,7 @@ services:
     environment:
       <<: *agent-env
       EXPENSE_CHAT: shared
+      HERMES_LANGFUSE_ENV: shared  # tells the traces of the agents apart
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
@@ -83,6 +84,7 @@ services:
     environment:
       <<: *agent-env
       EXPENSE_CHAT: reference
+      HERMES_LANGFUSE_ENV: reference
       TELEGRAM_ALLOWED_CHATS: &no-group none  # it has no effect on private chats
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
@@ -96,6 +98,7 @@ services:
     environment:
       <<: *agent-env
       EXPENSE_CHAT: other
+      HERMES_LANGFUSE_ENV: other
       TELEGRAM_ALLOWED_CHATS: *no-group
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro

@@ -56,8 +56,8 @@ Each agent has its own env file, with its bot, its model and who can write to it
 The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
 group.
 
-After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/`, run
-`docker compose up --build -d`. To stop, run `docker compose down`.
+After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/` or to
+`agents/Dockerfile`, run `docker compose up --build -d`. To stop, run `docker compose down`.
 
 ## Admin page
 
@@ -83,6 +83,19 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 
 - Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
 
+## Traces
+
+An agent can send its conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
+trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost.
+
+To turn it on, make a project in Langfuse, put its keys in the env file of the agent, and run `docker compose up -d`.
+The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
+without keys sends nothing.
+
+Traces leave this computer, and they have the messages in them, with names and amounts. To send only the numbers, set
+`HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
+`HERMES_LANGFUSE_BASE_URL`.
+
 ## Good to know
 
 - An open card holds up its chat: later messages wait until someone taps, 10 minutes pass, or someone writes
@@ -92,8 +105,8 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 - Open cards are lost when an agent restarts. Nothing is saved, and the old buttons say so.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
-- Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
-  data.
+- Hermes changes daily, so `agents/Dockerfile` names an exact version. Before changing it, try the new one on a copy of
+  the data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
 
 ## Development
