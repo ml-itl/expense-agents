@@ -1,5 +1,6 @@
 # Start: docker compose up --build -d
-# All settings that change are in .env.
+# All settings that change are in .env, and in one file for each agent: .env.shared, .env.reference
+# and .env.other.
 
 name: ${COMPOSE_PROJECT_NAME:-expense-agents}
 
@@ -19,10 +20,9 @@ x-agent: &agent
     mcp:
       condition: service_healthy
 
-# What only one agent has is under its name, below. agents/config.yaml is the same for all.
+# What only one agent has is under its name, below, and in its env file, with the names that Hermes
+# uses. agents/config.yaml is the same for all.
 x-agent-env: &agent-env
-  MODEL: ${MODEL:?set MODEL}
-  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
   TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
 
 x-locked: &locked
@@ -60,13 +60,10 @@ services:
 
   shared:
     <<: *agent
+    env_file: .env.shared
     environment:
       <<: *agent-env
       EXPENSE_CHAT: shared
-      TELEGRAM_BOT_TOKEN: ${SHARED_BOT_TOKEN:?set SHARED_BOT_TOKEN}
-      # Both people, but only in the group: this bot ignores private messages.
-      TELEGRAM_GROUP_ALLOWED_USERS: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID},${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
@@ -75,12 +72,11 @@ services:
 
   reference:
     <<: *agent
+    env_file: .env.reference
     environment:
       <<: *agent-env
       EXPENSE_CHAT: reference
-      TELEGRAM_BOT_TOKEN: ${REFERENCE_BOT_TOKEN:?set REFERENCE_BOT_TOKEN}
-      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${REFERENCE_PERSON_ID}  # their private chat, so no group
+      TELEGRAM_ALLOWED_CHATS: &no-group none  # blank would mean any group. Private chats always pass
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
@@ -89,12 +85,11 @@ services:
 
   other:
     <<: *agent
+    env_file: .env.other
     environment:
       <<: *agent-env
       EXPENSE_CHAT: other
-      TELEGRAM_BOT_TOKEN: ${OTHER_BOT_TOKEN:?set OTHER_BOT_TOKEN}
-      TELEGRAM_ALLOWED_USERS: ${OTHER_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${OTHER_PERSON_ID}  # their private chat, so no group
+      TELEGRAM_ALLOWED_CHATS: *no-group
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro

@@ -15,18 +15,26 @@ An agent reaches its tools at `http://mcp:8000/<its name>/mcp`. The address deci
 change it. Before saving, the server itself asks for approval, and Hermes shows the question as a card with **Salva**
 and **Annulla**. Nothing is saved until a person answers it.
 
-The settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and `private.md` are the
-prompts, and `locales/` has our words for the cards.
+Each agent has its own env file, with its bot, its model and who can write to it: `.env.shared`, `.env.reference` and
+`.env.other`. The other settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and
+`private.md` are the prompts, and `locales/` has our words for the cards.
 
 ## Setup
 
 1. Create three **new** bots with @BotFather. Turn off the privacy mode of the one for the group (`/setprivacy`), so
    that it can read the messages there. Two programs cannot use the same bot.
-2. Fill in the settings. `.env` is the only file to fill in:
+2. Fill in the settings, in `.env` and in the file of each agent:
 
    ```bash
-   cp .env.example .env && chmod 600 .env
+   cp .env.example .env
+   cp .env.shared.example .env.shared
+   cp .env.private.example .env.reference
+   cp .env.private.example .env.other
+   chmod 600 .env .env.shared .env.reference .env.other
    ```
+
+   Leave nothing blank in the files of the agents. Compose does not check them, and Hermes starts even without a
+   token.
 
 3. Make a copy of the database of the old bot, with the command in its README under "Data". Save it in the folder of
    `BACKUP_PATH` as `expenses.db`.
