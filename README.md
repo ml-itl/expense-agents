@@ -67,6 +67,19 @@ After a change to `agents/`, run `docker compose up -d --force-recreate`. After 
 ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 ```
 
+## Traces
+
+An agent can send its conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
+trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost.
+
+To turn it on, make a project in Langfuse, put its keys in the env file of the agent, and run `docker compose up -d`.
+The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
+without keys sends nothing.
+
+Traces leave this computer, and they have the messages in them, with names and amounts. To send only the numbers, set
+`HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
+`HERMES_LANGFUSE_BASE_URL`.
+
 ## Data
 
 - The database is in the Docker volume `expense-agents_expenses`, not in a folder: on a Mac, a folder shared with Docker
@@ -82,19 +95,6 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   ```
 
 - Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
-
-## Traces
-
-An agent can send its conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
-trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost.
-
-To turn it on, make a project in Langfuse, put its keys in the env file of the agent, and run `docker compose up -d`.
-The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
-without keys sends nothing.
-
-Traces leave this computer, and they have the messages in them, with names and amounts. To send only the numbers, set
-`HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
-`HERMES_LANGFUSE_BASE_URL`.
 
 ## Good to know
 
