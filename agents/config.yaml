@@ -26,7 +26,7 @@ tools:
 security:
   allow_lazy_installs: false  # no downloads of plugins that we do not use
 
-# Who can write, and where, is in the env file of each agent.
+# Who can write, and where, is in the env file of each agent, and in compose.yaml for the private ones.
 gateway:
   message_timestamps:
     enabled: true  # the model needs the day, for "today" and "yesterday"
