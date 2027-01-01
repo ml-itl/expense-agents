@@ -1,0 +1,139 @@
+# Start: docker compose up --build -d
+# All settings that change are in .env.
+
+name: ${COMPOSE_PROJECT_NAME:-expense-agents}
+
+x-service: &service
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+x-agent: &agent
+  <<: *service
+  # Hermes changes daily: test again before changing the version.
+  image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
+  command: gateway run
+  depends_on:
+    mcp:
+      condition: service_healthy
+
+# What only one agent has is under its name, below. agents/config.yaml is the same for all.
+x-agent-env: &agent-env
+  MODEL: ${MODEL:?set MODEL}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+  TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
+
+x-locked: &locked
+  <<: *service
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+
+services:
+  # The tools, and the daily backup. Besides the admin page, only this one opens the database.
+  mcp:
+    <<: *locked
+    build: .
+    image: expense-agents-mcp
+    environment:
+      EXPENSES_DB: /data/expenses.db
+      BACKUP_DIR: /backups
+      REFERENCE_PERSON_NAME: &reference-name "${REFERENCE_PERSON_NAME:?set REFERENCE_PERSON_NAME}"
+      OTHER_PERSON_NAME: &other-name "${OTHER_PERSON_NAME:?set OTHER_PERSON_NAME}"
+      TZ: *timezone
+    volumes:
+      - expenses:/data
+      - type: bind
+        source: ${BACKUP_PATH:?set BACKUP_PATH}
+        target: /backups
+        bind:
+          create_host_path: false  # a mistyped path fails instead of starting empty
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('localhost', 8000), 2)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  shared:
+    <<: *agent
+    environment:
+      <<: *agent-env
+      EXPENSE_CHAT: shared
+      TELEGRAM_BOT_TOKEN: ${SHARED_BOT_TOKEN:?set SHARED_BOT_TOKEN}
+      # Both people, but only in the group: this bot ignores private messages.
+      TELEGRAM_GROUP_ALLOWED_USERS: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID},${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}
+    volumes:
+      - ./agents/config.yaml:/opt/data/config.yaml:ro
+      - ./agents/locales:/opt/data/locales:ro
+      - ./agents/group.md:/opt/data/SOUL.md:ro
+      - shared:/opt/data
+
+  reference:
+    <<: *agent
+    environment:
+      <<: *agent-env
+      EXPENSE_CHAT: reference
+      TELEGRAM_BOT_TOKEN: ${REFERENCE_BOT_TOKEN:?set REFERENCE_BOT_TOKEN}
+      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${REFERENCE_PERSON_ID}  # their private chat, so no group
+    volumes:
+      - ./agents/config.yaml:/opt/data/config.yaml:ro
+      - ./agents/locales:/opt/data/locales:ro
+      - ./agents/private.md:/opt/data/SOUL.md:ro
+      - reference:/opt/data
+
+  other:
+    <<: *agent
+    environment:
+      <<: *agent-env
+      EXPENSE_CHAT: other
+      TELEGRAM_BOT_TOKEN: ${OTHER_BOT_TOKEN:?set OTHER_BOT_TOKEN}
+      TELEGRAM_ALLOWED_USERS: ${OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${OTHER_PERSON_ID}  # their private chat, so no group
+    volumes:
+      - ./agents/config.yaml:/opt/data/config.yaml:ro
+      - ./agents/locales:/opt/data/locales:ro
+      - ./agents/private.md:/opt/data/SOUL.md:ro
+      - other:/opt/data
+
+  # The page of the old bot, built from its folder.
+  admin:
+    <<: *locked
+    build: ${BOT_SOURCE:-../expense-tracker-bot}
+    image: expense-agents-admin
+    command: python -m expense_bot.admin
+    depends_on:
+      mcp:
+        condition: service_healthy
+    environment:
+      ADMIN_USER: ${ADMIN_USER:?set ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      ADMIN_SECRET: ${ADMIN_SECRET:?set ADMIN_SECRET}
+      DATA_DIR: /data
+      REFERENCE_PERSON_NAME: *reference-name
+      OTHER_PERSON_NAME: *other-name
+      # The old bot wants these at the start, but its page does not use them.
+      REFERENCE_PERSON_ID: "1"
+      OTHER_PERSON_ID: "2"
+      TELEGRAM_BOT_TOKEN: unused
+      TELEGRAM_GROUP_ID: "-1"
+      MODEL: unused:unused
+    volumes:
+      - expenses:/data
+    ports:
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-8001}:8000"
+
+volumes:
+  # Made by hand, so that no Compose command can delete it. On a Mac, a folder could corrupt it.
+  expenses:
+    name: ${COMPOSE_PROJECT_NAME:-expense-agents}_expenses
+    external: true
+  # The conversations of each agent.
+  shared:
+  reference:
+  other:

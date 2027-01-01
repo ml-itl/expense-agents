@@ -1,0 +1,26 @@
+# Our words for the cards, in place of those of Hermes.
+gateway:
+  exec_approval:
+    header: "Da confermare"
+    reason_label: "Hermes"  # the text after it is always in English
+    deadline: "Se non rispondi entro {window} NON verrà salvata."
+    timed_out_notice: "⌛ Scheda scaduta dopo {window}: non ho salvato niente. Riscrivila se serve ancora."
+  busy:  # the answer to a message sent while a card is open
+    redirected_head: "⏳ C'è una scheda da confermare"
+    redirected_tail: ". Salvala o annullala, poi rispondo."
+platform:
+  telegram:
+    approval:
+      action_once: "✅ Salva"
+      action_deny: "❌ Annulla"
+      resolved_once: "✅ Confermata"
+      resolved_deny: "❌ Annullata"
+      toast_already_resolved: "Già gestita, o persa in un riavvio. Chiedimi le ultime spese."
+      expired: "⌛ Scheda scaduta"
+      expired_detail: "{label}: non ho salvato niente. Riscrivila se serve ancora."
+
+# Only the button saves. Without this, writing "ok" or "sì" while a card is open would save it too.
+approval:
+  inputs: {approve: "", always: "", session: ""}
+  summary:
+    cancelled: "Scheda chiusa, non ho salvato niente."

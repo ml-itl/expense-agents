@@ -1,0 +1,3 @@
+# Hermes also accepts the English words, in any language.
+approval:
+  inputs: {approve: "", always: "", session: ""}

@@ -1,0 +1,95 @@
+# Expense agents
+
+The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). Three agents, each with its
+own Telegram bot, and one file of Python. Everything runs in Docker, as five services:
+
+| Service | What it does | Can add |
+|---|---|---|
+| `mcp` | `server.py`: the tools of the agents, and the daily backup | |
+| `shared` | Agent of the group | Shared expenses, paybacks |
+| `reference` | Agent of the private chat of the reference person | Personal expenses |
+| `other` | Agent of the private chat of the other person | Personal expenses |
+| `admin` | Page to correct expenses and edit categories, from the old bot | Everything |
+
+An agent reaches its tools at `http://mcp:8000/<its name>/mcp`. The address decides the chat, and the model cannot
+change it. Before saving, the server itself asks for approval, and Hermes shows the question as a card with **Salva**
+and **Annulla**. Nothing is saved until a person answers it.
+
+The settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and `private.md` are the
+prompts, and `locales/` has our words for the cards.
+
+## Setup
+
+1. Create three **new** bots with @BotFather. Turn off the privacy mode of the one for the group (`/setprivacy`), so
+   that it can read the messages there. Two programs cannot use the same bot.
+2. Fill in the settings. `.env` is the only file to fill in:
+
+   ```bash
+   cp .env.example .env && chmod 600 .env
+   ```
+
+3. Make a copy of the database of the old bot, with the command in its README under "Data". Save it in the folder of
+   `BACKUP_PATH` as `expenses.db`.
+4. Create the volume of the database and put the copy in it:
+
+   ```bash
+   docker compose build
+   docker volume create expense-agents_expenses
+   docker compose run --rm mcp cp /backups/expenses.db /data/
+   ```
+
+5. Start everything, and read what it does:
+
+   ```bash
+   docker compose up -d
+   docker compose logs -f
+   ```
+
+The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
+group.
+
+After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `server.py`, run
+`docker compose up --build -d`. To stop, run `docker compose down`.
+
+## Admin page
+
+<http://127.0.0.1:8001/admin>, only on the machine that runs the agents. From another device:
+
+```bash
+ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
+```
+
+## Data
+
+- The database is in the Docker volume `expense-agents_expenses`, not in a folder: on a Mac, a folder shared with Docker
+  can corrupt it. `docker compose down -v` does not delete the volume, but `docker volume rm` does.
+- Every day the server saves a copy in `BACKUP_PATH`, such as `expenses-2027-01-02.db`. It is one plain file, safe to
+  open and to copy. Old copies are never deleted. If a backup fails, only `docker compose logs mcp` says so.
+- To go back to a copy, which replaces everything saved after it:
+
+  ```bash
+  docker compose down
+  docker compose run --rm mcp sh -c "rm -f /data/expenses.db* && cp /backups/expenses-2027-01-02.db /data/expenses.db"
+  docker compose up -d
+  ```
+
+- Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
+
+## Good to know
+
+- An open card holds up its chat: later messages wait until someone taps, 10 minutes pass, or someone writes
+  `/stop`. Several expenses in one message give one card after the other.
+- Writing "no" or "annulla" also cancels an open card. Writing "ok" or "sì" does not save it, but `/approve` and
+  a message with only 👍 do, and Hermes has no setting for that.
+- Open cards are lost when an agent restarts. Nothing is saved, and the old buttons say so.
+- When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
+- There are no Excel files and no scheduled summaries.
+- Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
+  data.
+- On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
+
+## Development
+
+```bash
+uv run ruff check && uv run ruff format && uv run ty check && uv run pytest
+```
