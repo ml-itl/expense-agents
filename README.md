@@ -76,7 +76,7 @@ To turn it on, make a project in Langfuse, put its keys in the env file of the a
 The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
 without keys sends nothing.
 
-Traces leave this computer, and they have the messages in them, with names and amounts. To send only the numbers, set
+Traces leave this computer, and they have the messages in them, with names and amounts. To leave the texts out, set
 `HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
 `HERMES_LANGFUSE_BASE_URL`.
 
