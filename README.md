@@ -1,11 +1,11 @@
 # Expense agents
 
 The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). Three agents, each with its
-own Telegram bot, and one file of Python. Everything runs in Docker, as five services:
+own Telegram bot, and one MCP server with their tools. Everything runs in Docker, as five services:
 
 | Service | What it does | Can add |
 |---|---|---|
-| `mcp` | `server.py`: the tools of the agents, and the daily backup | |
+| `mcp` | `expense-mcp/`: the tools of the agents, and the daily backup | |
 | `shared` | Agent of the group | Shared expenses, paybacks |
 | `reference` | Agent of the private chat of the reference person | Personal expenses |
 | `other` | Agent of the private chat of the other person | Personal expenses |
@@ -48,7 +48,7 @@ prompts, and `locales/` has our words for the cards.
 The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
 group.
 
-After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `server.py`, run
+After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/`, run
 `docker compose up --build -d`. To stop, run `docker compose down`.
 
 ## Admin page
@@ -90,6 +90,22 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 
 ## Development
 
+The server is a Python project of its own, in `expense-mcp/`. In `expense-mcp/expense_mcp/`:
+
+| Module | What it holds |
+|---|---|
+| `main.py` | Reads the settings and starts the server |
+| `app.py` | One address per chat, and the task that makes the backups |
+| `tools.py` | The tools of each chat, and the approval before a write |
+| `cards.py` | The text of the cards |
+| `queries.py` | The SQL written by the model, read-only |
+| `db.py` | What is read and saved, and how amounts are rounded and split |
+| `backups.py` | The daily copy of the database |
+| `config.py` | Settings and roles |
+
+`tests/schema.sql` is a copy of the tables of the old bot, which creates them. Run the checks from `expense-mcp/`:
+
 ```bash
+cd expense-mcp
 uv run ruff check && uv run ruff format && uv run ty check && uv run pytest
 ```

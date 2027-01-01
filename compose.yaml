@@ -36,7 +36,7 @@ services:
   # The tools, and the daily backup. Besides the admin page, only this one opens the database.
   mcp:
     <<: *locked
-    build: .
+    build: ./expense-mcp
     image: expense-agents-mcp
     environment:
       EXPENSES_DB: /data/expenses.db
