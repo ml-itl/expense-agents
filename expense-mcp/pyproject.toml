@@ -2,13 +2,16 @@
 name = "expense-mcp"
 version = "0.1.0"
 description = "MCP server that lets Hermes agents record shared and personal expenses after a tap."
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = [
     "mcp==2.3.0",
 ]
 
 [tool.uv]
 package = false
+
+# Empty, so that ty run from here reads this file and not ../ty.toml.
+[tool.ty]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

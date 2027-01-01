@@ -1,5 +1,6 @@
-# The Python project is in expense-mcp/. Without this file, ty run from here or by an editor looks
-# for a project in the folders above.
+# For ty run from here or by an editor: the Python project is in expense-mcp/. Without this file, ty
+# looks for a project in the folders above.
 [environment]
+python-version = "3.15"  # the one of the image, as in expense-mcp/pyproject.toml
 python = "./expense-mcp/.venv"
 root = ["./expense-mcp"]

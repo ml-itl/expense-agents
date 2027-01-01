@@ -41,6 +41,6 @@ async def back_up_daily(settings: Settings) -> None:
     while True:
         try:
             back_up(settings, date.today())
-        except (sqlite3.Error, OSError):
+        except sqlite3.Error, OSError:
             logger.exception("The backup failed")  # tried again at the next check
         await asyncio.sleep(CHECK_SECONDS)
