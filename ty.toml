@@ -1,0 +1,5 @@
+# The Python project is in expense-mcp/. Without this file, ty run from here or by an editor looks
+# for a project in the folders above.
+[environment]
+python = "./expense-mcp/.venv"
+root = ["./expense-mcp"]
