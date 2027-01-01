@@ -24,15 +24,13 @@ from expense_mcp.config import CURRENCY, OTHER, REFERENCE, Role, Settings
 from expense_mcp.db import (
     MAX_AMOUNT,
     PERSONAL_FACTOR,
-    Expense,
-    Settlement,
-    Subcategory,
     compute_balance,
     find_subcategory,
     list_subcategories,
     save_entry,
     to_money,
 )
+from expense_mcp.models import Expense, Settlement, Subcategory
 from expense_mcp.queries import describe_queries, run_query
 
 # The group, and the private chat of each person, which has the role of its owner.
@@ -105,13 +103,15 @@ def _add_shared_tools(server: MCPServer, settings: Settings) -> None:
             amount=to_money(amount),
             occurred_on=occurred_on,
             subcategory=label,
-            share_factor=label.share_factor,
+            share_factor=label.category.share_factor,
             description=_join_lines(description),
         )
         return Proposal(render_shared_expense(settings, expense), expense)
 
     def propose_settlement(payer: str, amount: float, occurred_on: date) -> Proposal:
-        settlement = Settlement(_get_role(settings, payer), to_money(amount), occurred_on)
+        settlement = Settlement(
+            person=_get_role(settings, payer), amount=to_money(amount), occurred_on=occurred_on
+        )
         return Proposal(render_settlement(settings, settlement), settlement)
 
     @server.tool()

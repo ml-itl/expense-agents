@@ -1,3 +1,6 @@
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from tests.fakes import GROCERIES, PAYBACK, PERSONAL, Chat
@@ -25,6 +28,22 @@ def test_card_and_database_round_the_shares_in_the_same_way(env, read):
     phone.call("add_shared_expense", **GROCERIES | {"subcategory": "Hobby", "amount": 10.01})
     assert phone.cards[0].endswith("Anna 5,01 / Bruno 5,00")
     assert read("SELECT share_reference, share_other FROM expenses") == [(5.01, 5)]
+
+
+# Failures
+
+
+def test_failed_save_does_not_log_the_expense(env, database, caplog):
+    phone = Chat(env, "other")
+
+    def break_table():
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute("ALTER TABLE expenses RENAME COLUMN amount TO price")
+
+    phone.before_tap = break_table
+    assert phone.call("add_personal_expense", **PERSONAL).startswith("Error executing tool")
+    assert "no column named amount" in caplog.text
+    assert PERSONAL["description"] not in caplog.text
 
 
 # Balance
