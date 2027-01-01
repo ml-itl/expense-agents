@@ -30,7 +30,8 @@ def back_up(settings: Settings, today: date) -> None:
     # Renamed only when complete, so a file with the final name is always good.
     partial = copy.with_suffix(".tmp")
     partial.unlink(missing_ok=True)
-    with closing(connect(settings)) as connection:
+    # It only reads, but SQLite 3.45 cannot copy computed columns on a read-only connection.
+    with closing(connect(settings, "rw")) as connection:
         connection.execute("VACUUM INTO ?", (str(partial),))
     partial.rename(copy)
     logger.info("Backup saved: %s", copy.name)
