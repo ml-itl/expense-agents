@@ -1,5 +1,5 @@
 # The settings of Hermes, the same for the three agents. What only one of them has is in
-# compose.yaml, which also fills in the ${NAMES}.
+# compose.yaml and in its env file, which also fill in the ${NAMES}.
 
 _config_version: 69  # of Hermes, so it does not try to convert this file
 
@@ -26,7 +26,7 @@ tools:
 security:
   allow_lazy_installs: false  # no downloads of plugins that we do not use
 
-# Who can write, and where, is in compose.yaml.
+# Who can write, and where, is in the env file of each agent.
 gateway:
   message_timestamps:
     enabled: true  # the model needs the day, for "today" and "yesterday"

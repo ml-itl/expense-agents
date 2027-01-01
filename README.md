@@ -33,8 +33,8 @@ Each agent has its own env file, with its bot, its model and who can write to it
    chmod 600 .env .env.shared .env.reference .env.other
    ```
 
-   Leave nothing blank in the files of the agents. Compose does not check them, and Hermes starts even without a
-   token.
+   An agent does not start if its bot, group, model or key is blank, and `docker compose logs` says which one. If the
+   ids of the people are blank, it ignores everyone.
 
 3. Make a copy of the database of the old bot, with the command in its README under "Data". Save it in the folder of
    `BACKUP_PATH` as `expenses.db`.

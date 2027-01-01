@@ -15,13 +15,20 @@ x-agent: &agent
   <<: *service
   # Hermes changes daily: test again before changing the version.
   image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
-  command: gateway run
+  # Compose cannot check an env file. Without a value, Hermes would stay silent, work in any group, or
+  # choose a model by itself.
+  command:
+    - sh
+    - -c
+    - >-
+      : "$${TELEGRAM_BOT_TOKEN:?is blank}" "$${TELEGRAM_ALLOWED_CHATS:?is blank}"
+      "$${MODEL:?is blank}" "$${OPENROUTER_API_KEY:?is blank}" && exec hermes gateway run
   depends_on:
     mcp:
       condition: service_healthy
 
-# What only one agent has is under its name, below, and in its env file, with the names that Hermes
-# uses. agents/config.yaml is the same for all.
+# What only one agent has is under its name, below, and in its env file. agents/config.yaml is the
+# same for all.
 x-agent-env: &agent-env
   TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
 
@@ -76,7 +83,7 @@ services:
     environment:
       <<: *agent-env
       EXPENSE_CHAT: reference
-      TELEGRAM_ALLOWED_CHATS: &no-group none  # blank would mean any group. Private chats always pass
+      TELEGRAM_ALLOWED_CHATS: &no-group none  # it has no effect on private chats
     volumes:
       - ./agents/config.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
