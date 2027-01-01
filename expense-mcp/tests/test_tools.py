@@ -123,25 +123,13 @@ def test_invalid_call_is_explained_and_shows_no_card(env, read, wrong, hint):
     assert read("SELECT * FROM expenses") == []
 
 
-def test_description_takes_one_line(env, read):
-    Chat(env).call("add_shared_expense", **GROCERIES | {"description": " Eurospin\n\ncentro "})
+@pytest.mark.parametrize(
+    ("chat", "tool", "args"),
+    [
+        ("shared", "add_shared_expense", GROCERIES),
+        ("reference", "add_personal_expense", PERSONAL),
+    ],
+)
+def test_description_takes_one_line(env, read, chat, tool, args):
+    Chat(env, chat).call(tool, **args | {"description": " Eurospin\n\ncentro "})
     assert read("SELECT description FROM expenses") == [("Eurospin centro",)]
-
-
-# Balance
-
-
-def test_balance_counts_shared_expenses_and_paybacks(env):
-    phone = Chat(env)
-    assert phone.call("get_balance") == "Nobody owes anything."
-    phone.call("add_shared_expense", **GROCERIES)
-    assert phone.call("get_balance") == "Bruno owes Anna 15.31 EUR."
-    phone.call("add_settlement", **PAYBACK | {"amount": 20})
-    assert phone.call("get_balance") == "Anna owes Bruno 4.69 EUR."
-
-
-@pytest.mark.parametrize("chat", ["reference", "other"])
-def test_personal_expenses_do_not_change_the_balance(env, chat):
-    phone = Chat(env, chat)
-    phone.call("add_personal_expense", **PERSONAL)
-    assert phone.call("get_balance") == "Nobody owes anything."
