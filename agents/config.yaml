@@ -24,7 +24,7 @@ platform_toolsets:
 tools:
   tool_search: {enabled: "off"}  # show them to the model directly
 plugins:
-  enabled: [langfuse]  # traces, for the agents that have its keys in their env file
+  enabled: [langfuse-traces]  # for the agents that have its keys in their env file
 security:
   allow_lazy_installs: false  # no downloads of plugins that we do not use
 
