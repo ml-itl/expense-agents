@@ -53,7 +53,7 @@ class Expense:
     person : {"reference", "other"}
         Who paid.
     amount : Decimal
-        The total, in whole cents.
+        The total in euros, rounded to the cent.
     occurred_on : date
         Day of the expense.
     subcategory : Subcategory
@@ -81,7 +81,7 @@ class Settlement:
     person : {"reference", "other"}
         Who gives the money.
     amount : Decimal
-        How much, in whole cents.
+        How much in euros, rounded to the cent.
     occurred_on : date
         Day of the payback.
     """

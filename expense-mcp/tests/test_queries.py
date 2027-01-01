@@ -16,18 +16,21 @@ def test_query_without_rows_says_so(env):
 
 
 @pytest.mark.parametrize(
-    "sql",
+    ("sql", "answer"),
     [
-        "DELETE FROM categories",
-        "DROP TABLE categories",
-        "INSERT INTO settlements (occurred_on, amount, person) VALUES ('2027-01-01', 1, 'other')",
-        "ATTACH DATABASE '/tmp/other.db' AS other",
-        "PRAGMA query_only = OFF",
-        "SELECT 1; DELETE FROM categories",
+        ("DELETE FROM categories", "readonly database"),
+        ("DROP TABLE categories", "readonly database"),
+        (
+            "INSERT INTO settlements (occurred_on, amount, person) VALUES ('2027-01-01', 1, 'other')",
+            "readonly database",
+        ),
+        ("ATTACH DATABASE '/tmp/other.db' AS other", "too many attached databases"),
+        ("PRAGMA query_only = OFF", "No rows."),  # accepted, but the file stays read-only
+        ("SELECT 1; DELETE FROM categories", "one statement at a time"),
     ],
 )
-def test_query_cannot_change_anything(env, read, sql):
-    Chat(env).call("query_expenses", sql=sql)
+def test_query_cannot_change_anything(env, read, sql, answer):
+    assert answer in Chat(env).call("query_expenses", sql=sql)
     assert read("SELECT COUNT(*) FROM categories") == [(2,)]
     assert read("SELECT COUNT(*) FROM settlements") == [(0,)]
 
