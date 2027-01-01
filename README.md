@@ -90,35 +90,48 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 
 ## Tools of an agent
 
-Two places decide what an agent can do:
+Two places decide what an agent can do.
 
-1. **Our server** decides which of our tools each chat has. `EXPENSE_CHAT` in `compose.yaml` gives an agent its
-   address, and `tools.py` gives that address its tools: `_add_shared_tools` for the group, `_add_personal_tools` for
-   the private chats, `_add_read_tools` for all. To add a tool, write a function with `@server.tool()` in one of them,
-   and add its name to the lists in `tests/test_tools.py`. Its docstring and the descriptions of its arguments tell the
-   model what it does. A tool that saves something must ask first, as the others do with a proposal and a card.
-2. **Hermes** decides which servers and which of its own tools an agent can use, with the list
-   `platform_toolsets.telegram` in `agents/config.yaml`:
+**Our server** decides which of our tools each chat has. `EXPENSE_CHAT` in `compose.yaml` gives an agent its address,
+and `tools.py` gives that address its tools: `_add_shared_tools` for the group, `_add_personal_tools` for both private
+chats, `_add_read_tools` for all. To add a tool:
 
-   | To give the agents | Write |
-   |---|---|
-   | Another MCP server | Its address under `mcp_servers`, and its name in the list |
-   | Only some tools of a server | `tools: {include: [<names>]}` under that server |
-   | A toolset of Hermes, such as `web` | Its name in the list. Some also need a key |
+1. Write a function with `@server.tool()` in one of them. Its docstring and the descriptions of its arguments tell the
+   model what it does. If it saves something, it must ask first, as the others do with a proposal and a card.
+2. Add its name to the lists in `tests/test_tools.py`. If it saves something, also add it to
+   `test_nothing_is_saved_without_approval`.
+3. If the prompts in `agents/` say that the agent cannot do it, change them.
+4. Run `docker compose up --build -d --force-recreate`. An agent reads the list of tools only when it starts.
 
-   Always keep `expenses` in the list: if it names no server, Hermes adds them all.
+**Hermes** decides which servers, and which of its own tools, an agent can use. This is in `agents/config.yaml`. For
+example, with only one of our tools, another server, and the toolset `web` of Hermes:
 
-`config.yaml` is the same for the three agents. To give something to only one of them, make a copy of the file, and
-mount the copy for that agent in `compose.yaml`.
-
-Be careful with toolsets like `terminal`, `file` and `code_execution`: they run commands and change files in the
-container of the agent, and our cards do not cover them.
-
-To see which of our tools an agent gets:
-
-```bash
-docker compose exec shared hermes mcp test expenses
+```yaml
+mcp_servers:
+  expenses:
+    url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"
+    tools: {resources: false, prompts: false, include: [get_balance]}
+  maps:
+    url: "http://maps:8000/mcp"
+    tools: {resources: false, prompts: false}
+platform_toolsets:
+  telegram: [expenses, maps, web]
 ```
+
+- Always keep `expenses` in the last list. If the list names only another server, the agent loses our tools.
+- Some toolsets need a key, as an environment variable of the agent.
+- The file is the same for the three agents. To change only one of them, make a copy of the file, and mount the copy for
+  that agent in `compose.yaml`.
+- **Never add `terminal` or `code_execution`.** A command can call our server directly, and save without a card, also in
+  the chat of the other person. Our cards do not cover the tools of Hermes or of other servers either.
+- **If the file has a formatting error, Hermes ignores all of it and starts with its own tools, `terminal` included.**
+  So check it after every change:
+
+  ```bash
+  docker compose up -d --force-recreate
+  docker compose exec shared hermes config check
+  docker compose exec shared hermes mcp test expenses  # the tools that our server offers to this agent
+  ```
 
 ## Development
 
