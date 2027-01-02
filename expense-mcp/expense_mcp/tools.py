@@ -1,4 +1,4 @@
-"""The tools of each chat. Nothing is saved until a person approves it on a card.
+"""The tools of the agent. Nothing is saved until a person approves it on a card.
 
 Each write tool has a function that checks the arguments and prepares a proposal. The library runs
 it first, then asks the person, and only then runs the tool, which saves that proposal.
@@ -20,7 +20,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field, StringConstraints
 
 from expense_mcp.cards import render_personal_expense, render_settlement, render_shared_expense
-from expense_mcp.config import CURRENCY, OTHER, REFERENCE, Role, Settings
+from expense_mcp.config import CURRENCY, Role, Settings
 from expense_mcp.db import (
     MAX_AMOUNT,
     PERSONAL_FACTOR,
@@ -35,11 +35,10 @@ from expense_mcp.db import (
 )
 from expense_mcp.queries import describe_queries, run_query
 
-# The group, and the private chat of each person, which has the role of its owner.
-type Chat = Literal["shared"] | Role
-SHARED: Literal["shared"] = "shared"
-CHATS: tuple[Chat, ...] = (SHARED, REFERENCE, OTHER)
-
+Kind = Annotated[
+    Literal["shared", "personal"],
+    Field(description="shared in the group, personal in a private chat"),
+]
 Amount = Annotated[
     float, Field(ge=0.01, lt=MAX_AMOUNT, allow_inf_nan=False, description="Total, as a number")
 ]
@@ -63,15 +62,13 @@ class Proposal:
     entry: Expense | Settlement
 
 
-def build_server(settings: Settings, chat: Chat) -> MCPServer:
-    """Build the server with the tools of one chat.
+def build_server(settings: Settings) -> MCPServer:
+    """Build the server with the tools of the agent.
 
     Parameters
     ----------
     settings : Settings
         Gives the people and the database.
-    chat : {"shared", "reference", "other"}
-        ``shared`` for the group, or the role of the person who owns the private chat.
 
     Returns
     -------
@@ -79,52 +76,57 @@ def build_server(settings: Settings, chat: Chat) -> MCPServer:
         The server, ready to run.
     """
     server = MCPServer("expenses")
-    if chat == SHARED:
-        _add_shared_tools(server, settings)
-    else:
-        _add_personal_tools(server, settings, chat)
+    _add_write_tools(server, settings)
     _add_read_tools(server, settings)
     return server
 
 
-def _add_shared_tools(server: MCPServer, settings: Settings) -> None:
-    """Add the tools that only the group has."""
+def _add_write_tools(server: MCPServer, settings: Settings) -> None:
+    """Add the tools that save something, after a person approves it."""
     # The lists guide the model. The functions below check the values, and explain what is wrong.
     SubcategoryName = Annotated[
         str, Field(json_schema_extra={"enum": [*list_subcategories(settings)]})
     ]
     PersonName = Annotated[str, Field(json_schema_extra={"enum": [*settings.roles]})]
 
-    def propose_shared_expense(
-        amount: float, subcategory: str, payer: str, occurred_on: date, description: str
+    def propose_expense(
+        kind: Kind,
+        amount: float,
+        subcategory: str,
+        payer: str,
+        occurred_on: date,
+        description: str,
     ) -> Proposal:
         role = _get_role(settings, payer)
         label = _get_subcategory(settings, subcategory)
+        personal = kind == "personal"
         expense = Expense(
             person=role,
             amount=to_money(amount),
             occurred_on=occurred_on,
             subcategory=label,
-            share_factor=label.share_factor,
+            share_factor=PERSONAL_FACTOR[role] if personal else label.share_factor,
             description=_join_lines(description),
         )
-        return Proposal(render_shared_expense(settings, expense), expense)
+        render = render_personal_expense if personal else render_shared_expense
+        return Proposal(render(settings, expense), expense)
 
     def propose_settlement(payer: str, amount: float, occurred_on: date) -> Proposal:
         settlement = Settlement(_get_role(settings, payer), to_money(amount), occurred_on)
         return Proposal(render_settlement(settings, settlement), settlement)
 
     @server.tool()
-    def add_shared_expense(
+    def add_expense(
+        kind: Kind,
         amount: Amount,
         subcategory: SubcategoryName,
         payer: PersonName,
         occurred_on: Day,
         description: Description,
-        proposal: Annotated[Proposal, Resolve(propose_shared_expense)],
-        answer: Annotated[ElicitationResult[Approval], _ask_about(propose_shared_expense)],
+        proposal: Annotated[Proposal, Resolve(propose_expense)],
+        answer: Annotated[ElicitationResult[Approval], _ask_about(propose_expense)],
     ) -> str:
-        """Propose a shared expense. A person approves it on a card before it is saved."""
+        """Propose an expense. A person approves it on a card before it is saved."""
         return _save_if_approved(settings, proposal, answer)
 
     @server.tool()
@@ -139,40 +141,8 @@ def _add_shared_tools(server: MCPServer, settings: Settings) -> None:
         return _save_if_approved(settings, proposal, answer)
 
 
-def _add_personal_tools(server: MCPServer, settings: Settings, owner: Role) -> None:
-    """Add the tools that only the private chat of one person has."""
-    SubcategoryName = Annotated[
-        str, Field(json_schema_extra={"enum": [*list_subcategories(settings)]})
-    ]
-
-    def propose_personal_expense(
-        amount: float, subcategory: str, occurred_on: date, description: str
-    ) -> Proposal:
-        expense = Expense(
-            person=owner,
-            amount=to_money(amount),
-            occurred_on=occurred_on,
-            subcategory=_get_subcategory(settings, subcategory),
-            share_factor=PERSONAL_FACTOR[owner],
-            description=_join_lines(description),
-        )
-        return Proposal(render_personal_expense(expense), expense)
-
-    @server.tool()
-    def add_personal_expense(
-        amount: Amount,
-        subcategory: SubcategoryName,
-        occurred_on: Day,
-        description: Description,
-        proposal: Annotated[Proposal, Resolve(propose_personal_expense)],
-        answer: Annotated[ElicitationResult[Approval], _ask_about(propose_personal_expense)],
-    ) -> str:
-        """Propose a personal expense of the person in this chat. They approve it on a card."""
-        return _save_if_approved(settings, proposal, answer)
-
-
 def _add_read_tools(server: MCPServer, settings: Settings) -> None:
-    """Add the tools that every chat has."""
+    """Add the tools that only read."""
 
     @server.tool()
     def get_balance() -> str:

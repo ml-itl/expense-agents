@@ -6,7 +6,7 @@ from tests.fakes import GROCERIES, Chat
 
 def test_query_returns_rows(env):
     phone = Chat(env)
-    phone.call("add_shared_expense", **GROCERIES)
+    phone.call("add_expense", **GROCERIES)
     reply = phone.call("query_expenses", sql="SELECT description, amount FROM expenses")
     assert reply == "description | amount\nEurospin | 42.5"
 

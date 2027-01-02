@@ -1,27 +1,27 @@
 # Expense agents
 
-The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). Three agents, each with its
-own Telegram bot, and one MCP server with their tools. Everything runs in Docker, as five services:
+The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). One agent, with one Telegram
+bot for the group and for the private chat of each person, and one MCP server with its tools. Everything runs in Docker,
+as three services:
 
-| Service | What it does | Can add |
-|---|---|---|
-| `mcp` | `expense-mcp/`: the tools of the agents, and the daily backup | |
-| `shared` | Agent of the group | Shared expenses, paybacks |
-| `reference` | Agent of the private chat of the reference person | Personal expenses |
-| `other` | Agent of the private chat of the other person | Personal expenses |
-| `admin` | Page to correct expenses and edit categories, from the old bot | Everything |
+| Service | What it does |
+|---|---|
+| `mcp` | `expense-mcp/`: the tools of the agent, and the daily backup |
+| `agent` | Shared expenses and paybacks in the group, personal expenses in the private chats |
+| `admin` | Page to correct expenses and edit categories, from the old bot |
 
-An agent reaches its tools at `http://mcp:8000/<its name>/mcp`. The address decides the chat, and the model cannot
-change it. Before saving, the server itself asks for approval, and Hermes shows the question as a card with **Salva**
-and **Annulla**. Nothing is saved until a person answers it.
+The agent has the same tools in every chat. Its prompt says what each chat is for, and the model decides if an expense
+is shared or personal, and whose it is. Before saving, the server itself asks for approval, and Hermes shows the
+question as a card with **Salva** and **Annulla**. Nothing is saved until a person answers it. Read the card before you
+tap: it says if the expense is shared, or whose it is.
 
-The settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and `private.md` are the
-prompts, and `locales/` has our words for the cards.
+The settings of Hermes are in `agents/`: `config.yaml`, the prompt in `prompt.md`, and our words for the cards in
+`locales/`.
 
 ## Setup
 
-1. Create three **new** bots with @BotFather. Turn off the privacy mode of the one for the group (`/setprivacy`), so
-   that it can read the messages there. Two programs cannot use the same bot.
+1. Create a **new** bot with @BotFather. Turn off its privacy mode (`/setprivacy`), so that it can read the messages in
+   the group. Two programs cannot use the same bot.
 2. Fill in the settings. `.env` is the only file to fill in:
 
    ```bash
@@ -45,15 +45,15 @@ prompts, and `locales/` has our words for the cards.
    docker compose logs -f
    ```
 
-The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
-group.
+The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
+with it.
 
 After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/`, run
 `docker compose up --build -d`. To stop, run `docker compose down`.
 
 ## Admin page
 
-<http://127.0.0.1:8001/admin>, only on the machine that runs the agents. From another device:
+<http://127.0.0.1:8001/admin>, only on the machine that runs the agent. From another device:
 
 ```bash
 ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
@@ -73,15 +73,17 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
+- Hermes keeps the conversations in the volume `agent`. `docker compose down -v` deletes it.
 
 ## Good to know
 
-- An open card holds up its chat: later messages wait until someone taps, 10 minutes pass, or someone writes
+- An open card holds up its chat: later messages wait until someone taps, 5 minutes pass, or someone writes
   `/stop`. Several expenses in one message give one card after the other.
+- Only one card is open at a time, in all the chats. A new expense in another chat waits for it without a word, and
+  then gets its own card. Questions do not wait.
 - Writing "no" or "annulla" also cancels an open card. Writing "ok" or "sì" does not save it, but `/approve` and
   a message with only 👍 do, and Hermes has no setting for that.
-- Open cards are lost when an agent restarts. Nothing is saved, and the old buttons say so.
+- Open cards are lost when the agent restarts. Nothing is saved, and the old buttons say so.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
 - Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
@@ -95,8 +97,8 @@ The server is a Python project of its own, in `expense-mcp/`. In `expense-mcp/ex
 | Module | What it holds |
 |---|---|
 | `main.py` | Reads the settings and starts the server |
-| `app.py` | One address per chat, and the task that makes the backups |
-| `tools.py` | The tools of each chat, and the approval before a write |
+| `app.py` | The web app, and the task that makes the backups |
+| `tools.py` | The tools, and the approval before a write |
 | `cards.py` | The text of the cards |
 | `queries.py` | The SQL written by the model, read-only |
 | `db.py` | What is read and saved, and how amounts are rounded and split |

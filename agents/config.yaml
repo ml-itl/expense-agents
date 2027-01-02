@@ -1,5 +1,4 @@
-# The settings of Hermes, the same for the three agents. What only one of them has is in
-# compose.yaml, which also fills in the ${NAMES}.
+# The settings of Hermes. compose.yaml fills in the ${NAMES}.
 
 _config_version: 69  # of Hermes, so it does not try to convert this file
 
@@ -7,20 +6,25 @@ model:
   provider: openrouter
   default: "${MODEL}"
 
+# Two connections to our server, with only our own tools. Hermes makes one call at a time on each, so
+# an open card holds up the new expenses of every chat, but not the questions.
 mcp_servers:
   expenses:
-    url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"  # decides which tools this agent has
-    tools: {resources: false, prompts: false}  # only our own tools
-    elicitation: {timeout: 600}
-    timeout: 700  # longer, so the card always ends first
+    url: &server "http://mcp:8000/mcp"
+    tools: {resources: false, prompts: false, exclude: &questions [get_balance, query_expenses]}
+    elicitation: {timeout: 300}
+    timeout: 1000  # longer than three cards, because each chat can have one before this
+  questions:
+    url: *server
+    tools: {resources: false, prompts: false, include: *questions}
 mcp_discovery_timeout: 30  # seconds the first message waits for the tools, 5 by default
 
 approvals:
   # Seconds a card stays open, at most the elicitation timeout above. Meanwhile the chat waits.
-  timeout: 600
+  timeout: 300
 
 platform_toolsets:
-  telegram: [expenses]  # only the tools of our server: no terminal, files or web
+  telegram: [expenses, questions]  # only the tools of our server: no terminal, files or web
 tools:
   tool_search: {enabled: "off"}  # show them to the model directly
 security:
@@ -43,7 +47,7 @@ gateway:
 telegram:
   require_mention: false
 unauthorized_dm_behavior: ignore
-group_sessions_per_user: false  # one conversation for both people
+group_sessions_per_user: false  # one conversation for both people in the group
 
 display:
   language: it

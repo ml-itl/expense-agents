@@ -17,7 +17,7 @@ def backups(env):
 
 
 def test_backup_has_what_was_saved(env, backups):
-    Chat(env, "reference").call("add_personal_expense", **PERSONAL)
+    Chat(env).call("add_expense", **PERSONAL)
     back_up(Settings.from_env(env), date(2027, 1, 2))
     [copy] = backups.iterdir()
     assert copy.name == "expenses-2027-01-02.db"
@@ -30,7 +30,7 @@ def test_backup_has_what_was_saved(env, backups):
 def test_each_day_keeps_its_first_backup(env, backups):
     settings = Settings.from_env(env)
     back_up(settings, date(2027, 1, 2))
-    Chat(env, "reference").call("add_personal_expense", **PERSONAL)
+    Chat(env).call("add_expense", **PERSONAL)
     back_up(settings, date(2027, 1, 2))
     back_up(settings, date(2027, 1, 3))
     amounts = {}
