@@ -57,7 +57,7 @@ same for the three profiles, `group.md` and `private.md` are the prompts, and `l
 The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
 with it.
 
-After a change to an env file, `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`: without
+After a change to `.env`, `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`: without
 the last option, the agent can keep the old settings or the old list of tools. If a prompt changed, also write `/new` in
 each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
 
@@ -71,18 +71,20 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 
 ## Traces
 
-The agent can send the conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
-trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost. Of
-what the model read, there are only the last 12 messages, so in a long chat the prompt is missing.
+The agent can send traces to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a trace, with
+the calls to the model, the tools it called, the tokens, the time and an estimate of the cost.
 
 To turn it on, make a project in Langfuse, put its keys in `.env`, and run `docker compose up -d --force-recreate`. Each
 chat is an environment there: `shared`, `reference` or `other`. Without keys nothing is sent, and the log says so. If
 traces do not arrive, look for `Failed to export` or `NOT be emitted` in `docker compose logs agent`.
 
-Traces leave this computer, and they have the messages in them, with names and amounts, also those of the private chats.
-To leave the texts out, set `HERMES_LANGFUSE_CAPTURE=metadata` in `.env`. To keep everything at home, run Langfuse
-yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the address starts with
-`http://host.docker.internal`, because `localhost` is the container of the agent.
+Traces leave this computer, without the texts of the conversations. To see what the model read and wrote, set
+`HERMES_LANGFUSE_CAPTURE=sanitized` in `.env`: then the messages go too, with names and amounts, also those of the
+private chats. A mistyped value does the same. Of what the model read, there are only the last 12 messages, so in a long
+chat the prompt is missing.
+
+To keep everything at home, run Langfuse yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the
+address starts with `http://host.docker.internal`, because `localhost` is the container of the agent.
 
 ## Data
 

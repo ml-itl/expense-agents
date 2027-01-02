@@ -49,6 +49,7 @@ services:
     build: ./agents
     image: expense-agents-hermes
     command: gateway run
+    stop_grace_period: 30s  # sending the last traces can take 10, when Docker would kill it
     depends_on:
       mcp:
         condition: service_healthy
@@ -59,7 +60,7 @@ services:
       TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
       TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
       TZ: *timezone
-      HERMES_LANGFUSE_CAPTURE: ${HERMES_LANGFUSE_CAPTURE:-}  # the plugin reads it only from here
+      HERMES_LANGFUSE_CAPTURE: ${HERMES_LANGFUSE_CAPTURE:-metadata}  # the plugin reads it only from here
     volumes:
       - agent:/opt/data
       - ./agents/gateway.yaml:/opt/data/config.yaml:ro
