@@ -1,27 +1,36 @@
 # Expense agents
 
-The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). Three agents, each with its
-own Telegram bot, and one MCP server with their tools. Everything runs in Docker, as five services:
+The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). One Telegram bot serves three
+chats, and one MCP server has the tools. Everything runs in Docker, as three services:
 
-| Service | What it does | Can add |
+| Service | What it does |
+|---|---|
+| `mcp` | `expense-mcp/`: the tools, and the daily backup |
+| `agent` | Hermes, which answers in the three chats |
+| `admin` | Page to correct expenses and edit categories, from the old bot |
+
+Each chat has its own
+[profile](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways#routing-shared-bot-chats-to-profiles-profile_routes)
+of Hermes, with its own prompt, tools and conversation:
+
+| Profile | Chat | Can add |
 |---|---|---|
-| `mcp` | `expense-mcp/`: the tools of the agents, and the daily backup | |
-| `shared` | Agent of the group | Shared expenses, paybacks |
-| `reference` | Agent of the private chat of the reference person | Personal expenses |
-| `other` | Agent of the private chat of the other person | Personal expenses |
-| `admin` | Page to correct expenses and edit categories, from the old bot | Everything |
+| `shared` | The group | Shared expenses, paybacks |
+| `reference` | Private chat of the reference person | Personal expenses |
+| `other` | Private chat of the other person | Personal expenses |
 
-An agent reaches its tools at `http://mcp:8000/<its name>/mcp`. The address decides the chat, and the model cannot
-change it. Before saving, the server itself asks for approval, and Hermes shows the question as a card with **Salva**
-and **Annulla**. Nothing is saved until a person answers it.
+Telegram sends the ID of the chat with every message, and Hermes uses it to choose the profile. A profile reaches its
+tools at `http://mcp:8000/<its name>/mcp`. The model cannot change either of them. Before saving, the server itself
+asks for approval, and Hermes shows the question as a card with **Salva** and **Annulla**. Nothing is saved until a
+person answers it.
 
-The settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and `private.md` are the
-prompts, and `locales/` has our words for the cards.
+The settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the
+same for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
 
 ## Setup
 
-1. Create three **new** bots with @BotFather. Turn off the privacy mode of the one for the group (`/setprivacy`), so
-   that it can read the messages there. Two programs cannot use the same bot.
+1. Create a **new** bot with @BotFather, because two programs cannot use the same one. Turn off its privacy mode
+   (`/setprivacy`), so that it can read the messages of the group.
 2. Fill in the settings. `.env` is the only file to fill in:
 
    ```bash
@@ -45,11 +54,12 @@ prompts, and `locales/` has our words for the cards.
    docker compose logs -f
    ```
 
-The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
-group.
+The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
+with it.
 
-After a change to `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`. If a prompt changed,
-also write `/new` in each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
+After a change to `.env` or `agents/`, run `docker compose up -d --force-recreate`: without the option, the agent can
+keep the old model or key. After a change to `expense-mcp/`, run `docker compose up --build -d`. To stop, run
+`docker compose down`.
 
 ## Admin page
 
@@ -73,7 +83,8 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
+- Hermes keeps the conversations in the volume of the agent, with a copy of the OpenRouter key.
+  `docker compose down -v` deletes it.
 
 ## Good to know
 
@@ -81,61 +92,14 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   `/stop`. Several expenses in one message give one card after the other.
 - Writing "no" or "annulla" also cancels an open card. Writing "ok" or "sì" does not save it, but `/approve` and
   a message with only 👍 do, and Hermes has no setting for that.
-- Open cards are lost when an agent restarts. Nothing is saved, and the old buttons say so.
+- When the agent restarts, the three chats stop together, and open cards are lost. Nothing is saved, and the old
+  buttons say so.
+- A chat without a route in `agents/gateway.yaml` has no tools and no model, so it cannot save anything.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
 - Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
   data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
-
-## Tools of an agent
-
-Two places decide what an agent can do.
-
-**Our server** decides which of our tools each chat has. `EXPENSE_CHAT` in `compose.yaml` gives an agent its address,
-and `tools.py` gives that address its tools: `_add_shared_tools` for the group, `_add_personal_tools` for both private
-chats, `_add_read_tools` for all. To add a tool:
-
-1. Write a function with `@server.tool()` in one of them. Its docstring and the descriptions of its arguments tell the
-   model what it does. If it saves something, it must ask first, as the others do with a proposal and a card.
-2. Add its name to the lists in `tests/test_tools.py`. If it saves something, also add it to
-   `test_nothing_is_saved_without_approval`.
-3. If the prompts in `agents/` say that the agent cannot do it, change them.
-4. Run `docker compose up --build -d --force-recreate`, because an agent reads the list of tools only when it starts.
-   `docker compose exec shared hermes mcp test expenses` shows the tools that our server offers to an agent.
-5. After a change to a description or to a prompt, write `/new` in each chat: an open conversation keeps the old ones.
-
-**Hermes** decides which servers, and which of its own tools, an agent can use. This is in `agents/config.yaml`. For
-example, these lines take away `query_expenses`, and add another server and the toolset `web` of Hermes. Change the
-lines that are already in the file and add only the new ones, because a repeated name is a formatting error:
-
-```yaml
-mcp_servers:
-  expenses:  # keep its other lines
-    tools: {resources: false, prompts: false, exclude: [query_expenses]}
-  maps:
-    url: "http://maps:8000/mcp"
-    tools: {resources: false, prompts: false}
-platform_toolsets:
-  telegram: [expenses, maps, web]
-```
-
-- Always keep `expenses` in the last list. If the list names only another server, the agent loses our tools.
-- Some toolsets need a key. The agent must get it in the same way as `OPENROUTER_API_KEY`.
-- The file is the same for the three agents. To change only one of them, make a copy of the file, and mount the copy for
-  that agent in `compose.yaml`.
-- **Never add a toolset that can run commands or write files**, such as `terminal`, `code_execution`, `file`,
-  `debugging`, `coding`, `cronjob` and all those that start with `hermes-`. With them, an agent can call our server
-  directly, and save without a card, also in the chat of the other person. Our cards do not cover the tools of Hermes
-  or of other servers either.
-- **Check the file after every change.** With an error in it, Hermes still starts, and can turn on its own tools,
-  `terminal` included:
-
-  ```bash
-  docker compose up --build -d --force-recreate
-  docker compose exec shared hermes config check | grep -E "✗|⚠"               # must print nothing
-  docker compose exec shared hermes tools list --platform telegram | grep "✓"  # only the toolsets that you added
-  ```
 
 ## Development
 
