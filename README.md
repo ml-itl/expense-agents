@@ -57,9 +57,9 @@ same for the three profiles, `group.md` and `private.md` are the prompts, and `l
 The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
 with it.
 
-After a change to `.env` or `agents/`, run `docker compose up -d --force-recreate`: without the option, the agent can
-keep the old model or key. After a change to `expense-mcp/`, run `docker compose up --build -d`. To stop, run
-`docker compose down`.
+After a change to `.env`, `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`: without
+the last option, the agent can keep the old settings or the old list of tools. If a prompt changed, also write `/new` in
+each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
 
 ## Admin page
 
@@ -68,6 +68,23 @@ keep the old model or key. After a change to `expense-mcp/`, run `docker compose
 ```bash
 ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 ```
+
+## Traces
+
+The agent can send traces to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a trace, with
+the calls to the model, the tools it called, the tokens, the time and an estimate of the cost.
+
+To turn it on, make a project in Langfuse, put its keys in `.env`, and run `docker compose up -d --force-recreate`. Each
+chat is an environment there: `shared`, `reference` or `other`. Without keys nothing is sent, and the log says so. If
+traces do not arrive, look for `Failed to export` or `NOT be emitted` in `docker compose logs agent`.
+
+Traces leave this computer, without the texts of the conversations. To see what the model read and wrote, set
+`HERMES_LANGFUSE_CAPTURE=sanitized` in `.env`: then the messages go too, with names and amounts, also those of the
+private chats. A mistyped value does the same. Of what the model read, there are only the last 12 messages, so in a long
+chat the prompt is missing.
+
+To keep everything at home, run Langfuse yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the
+address starts with `http://host.docker.internal`, because `localhost` is the container of the agent.
 
 ## Data
 
@@ -83,7 +100,7 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in the volume of the agent, with a copy of the OpenRouter key.
+- Hermes keeps the conversations in the volume of the agent, with a copy of the keys of OpenRouter and Langfuse.
   `docker compose down -v` deletes it.
 
 ### SQLite or Postgres
@@ -114,8 +131,8 @@ Django has an admin page of its own, but the old bot already has one, made with 
 - A chat without a route in `agents/gateway.yaml` has no tools and no model, so it cannot save anything.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
-- Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
-  data.
+- Hermes changes daily, so `agents/Dockerfile` names an exact version. Before changing it, try the new one on a copy of
+  the data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
 
 ## Development

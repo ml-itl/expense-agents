@@ -46,9 +46,10 @@ services:
   # One bot for the three chats. Each chat is a profile of Hermes, chosen by its ID in agents/gateway.yaml.
   agent:
     <<: *service
-    # Hermes changes daily: test again before changing the version.
-    image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
+    build: ./agents
+    image: expense-agents-hermes
     command: gateway run
+    stop_grace_period: 30s  # sending the last traces can take 10, when Docker would kill it
     depends_on:
       mcp:
         condition: service_healthy
@@ -59,6 +60,7 @@ services:
       TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
       TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
       TZ: *timezone
+      HERMES_LANGFUSE_CAPTURE: ${HERMES_LANGFUSE_CAPTURE:-metadata}  # the plugin reads it only from here
     volumes:
       - agent:/opt/data
       - ./agents/gateway.yaml:/opt/data/config.yaml:ro
@@ -120,13 +122,22 @@ configs:
       EXPENSE_CHAT=shared
       MODEL=${MODEL:?set MODEL}
       OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
   reference:
     content: |
       EXPENSE_CHAT=reference
       MODEL=${MODEL:?set MODEL}
       OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
   other:
     content: |
       EXPENSE_CHAT=other
       MODEL=${MODEL:?set MODEL}
       OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
