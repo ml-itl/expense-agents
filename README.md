@@ -86,6 +86,23 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 - Hermes keeps the conversations in the volume of the agent, with a copy of the OpenRouter key.
   `docker compose down -v` deletes it.
 
+### SQLite or Postgres
+
+SQLite is enough here: two people, one computer, and a backup that is one file. Postgres, for example on Supabase, is
+worth it when the database must be on another machine, or when other apps must read it. In exchange, there is one more
+service to run or to rent.
+
+`db.py` uses SQLAlchemy, so its queries also work on Postgres 17, once the tables are changed as below: we tried them.
+Django has an admin page of its own, but the old bot already has one, made with SQLAlchemy. A move to Postgres has to:
+
+- copy the data, add a driver, and let the server open a database that is not a file: `config.py`, `db.py`,
+  `compose.yaml` and the tests;
+- change how the database computes the two shares, in `models.py`. Postgres 17 must store them, and cannot compute one
+  from the other. It also needs `BIGINT`: with `INTEGER`, an expense above about 2,147 euros can fail;
+- let the model write SQL for Postgres, with a read-only user and a time limit: `queries.py` and `tools.py`;
+- replace `backups.py`, which copies a SQLite file;
+- change the admin page, which opens the same file.
+
 ## Good to know
 
 - An open card holds up its chat: later messages wait until someone taps, 10 minutes pass, or someone writes
@@ -112,11 +129,13 @@ The server is a Python project of its own, in `expense-mcp/`. In `expense-mcp/ex
 | `tools.py` | The tools of each chat, and the approval before a write |
 | `cards.py` | The text of the cards |
 | `queries.py` | The SQL written by the model, read-only |
+| `models.py` | The tables, as models of SQLAlchemy |
 | `db.py` | What is read and saved, and how amounts are rounded and split |
 | `backups.py` | The daily copy of the database |
 | `config.py` | Settings and roles |
 
-`tests/schema.sql` is a copy of the tables of the old bot, which creates them. Run the checks from `expense-mcp/`:
+`tests/schema.sql` is a copy of the tables of the old bot, which creates them. A test compares the models with it. Run
+the checks from `expense-mcp/`:
 
 ```bash
 cd expense-mcp
