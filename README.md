@@ -75,8 +75,8 @@ what the model read, there are only the last 12 messages, so in a long chat the 
 
 To turn it on, make a project in Langfuse, put its keys in the env file of the agent, and run `docker compose up -d`.
 The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
-without keys sends nothing, and its log says so. If traces do not arrive, look for `Failed to export` in
-`docker compose logs`.
+without keys sends nothing, and its log says so. If traces do not arrive, look for `Failed to export` or
+`NOT be emitted` in `docker compose logs`.
 
 Traces leave this computer, and they have the messages in them, with names and amounts. To leave the texts out, set
 `HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
