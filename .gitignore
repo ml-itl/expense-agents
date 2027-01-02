@@ -13,3 +13,9 @@ __pycache__/
 *.db
 *.db-shm
 *.db-wal
+
+# Tool workspaces
+.claude/worktrees/
+
+# Local notes
+TODO.md
