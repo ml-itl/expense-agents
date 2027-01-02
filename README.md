@@ -103,6 +103,7 @@ chats, `_add_read_tools` for all. To add a tool:
 3. If the prompts in `agents/` say that the agent cannot do it, change them.
 4. Run `docker compose up --build -d --force-recreate`, because an agent reads the list of tools only when it starts.
    `docker compose exec shared hermes mcp test expenses` shows the tools that our server offers to an agent.
+5. After a change to a description or to a prompt, write `/new` in each chat: an open conversation keeps the old ones.
 
 **Hermes** decides which servers, and which of its own tools, an agent can use. This is in `agents/config.yaml`. For
 example, these lines take away `query_expenses`, and add another server and the toolset `web` of Hermes. Change the
@@ -124,15 +125,16 @@ platform_toolsets:
 - The file is the same for the three agents. To change only one of them, make a copy of the file, and mount the copy for
   that agent in `compose.yaml`.
 - **Never add a toolset that can run commands or write files**, such as `terminal`, `code_execution`, `file`,
-  `debugging`, `coding` and all those that start with `hermes-`. With them, an agent can call our server directly, and
-  save without a card, also in the chat of the other person. Our cards do not cover the tools of Hermes or of other
-  servers either.
-- **Check the file after every change.** If it has a formatting error, Hermes still starts, with an old copy of some
-  settings and its own defaults for the others. At the first start there is no copy, so `terminal` is on. This must
-  print nothing:
+  `debugging`, `coding`, `cronjob` and all those that start with `hermes-`. With them, an agent can call our server
+  directly, and save without a card, also in the chat of the other person. Our cards do not cover the tools of Hermes
+  or of other servers either.
+- **Check the file after every change.** With an error in it, Hermes still starts, and can turn on its own tools,
+  `terminal` included:
 
   ```bash
-  docker compose exec shared hermes config check 2>&1 | grep -E "✗|⚠"
+  docker compose up --build -d --force-recreate
+  docker compose exec shared hermes config check | grep -E "✗|⚠"               # must print nothing
+  docker compose exec shared hermes tools list --platform telegram | grep "✓"  # only the toolsets that you added
   ```
 
 ## Development
