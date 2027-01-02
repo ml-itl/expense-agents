@@ -7,7 +7,7 @@ from time import monotonic
 from mcp.server.mcpserver.exceptions import ToolError
 
 from expense_mcp.config import Settings
-from expense_mcp.db import connect, read_schema
+from expense_mcp.db import connect
 
 MAX_ROWS = 100
 TIMEOUT_SECONDS = 5
@@ -65,4 +65,11 @@ def describe_queries(settings: Settings) -> str:
   Every other expense is shared.
 - Join subcategories and categories to get their names. Use ROUND(SUM(amount), 2).
 
-{read_schema(settings)}"""
+{_read_schema(settings)}"""
+
+
+def _read_schema(settings: Settings) -> str:
+    """Return the CREATE TABLE statements, as they are in the database."""
+    with closing(connect(settings)) as connection:
+        rows = connection.execute("SELECT sql FROM sqlite_master WHERE type = 'table'")
+        return "\n".join(sql for (sql,) in rows)

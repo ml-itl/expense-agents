@@ -11,6 +11,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from expense_mcp.config import Role
 
+MAX_AMOUNT = 10**8  # what the amount columns can hold
+# split_amount in db.py computes the same, for the cards.
 _SHARE_REFERENCE = (
     "(CAST(ROUND(amount * 100) AS INTEGER) * CAST(ROUND(share_factor * 10000) AS INTEGER)"
     " + 5000) / 10000 / 100.0"

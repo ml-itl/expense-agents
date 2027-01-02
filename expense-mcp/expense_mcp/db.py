@@ -1,20 +1,16 @@
 """The expenses database: what is read and saved, and how amounts are rounded and split."""
 
 import sqlite3
-from contextlib import closing
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from sqlalchemy import NullPool, case, create_engine, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from expense_mcp.config import OTHER, REFERENCE, Role, Settings
+from expense_mcp.config import REFERENCE, Settings
 from expense_mcp.models import Expense, Settlement, Subcategory
 
 CENT = Decimal("0.01")
-MAX_AMOUNT = 10**8  # what the amount column can hold
-# With these factors the payer bears the whole expense, which makes it personal.
-PERSONAL_FACTOR: dict[Role, Decimal] = {REFERENCE: Decimal(1), OTHER: Decimal(0)}
 
 
 def to_money(amount: float | Decimal) -> Decimal:
@@ -43,7 +39,11 @@ def split_amount(amount: Decimal, factor: Decimal) -> tuple[Decimal, Decimal]:
 
 
 def connect(settings: Settings, mode: Literal["ro", "rw"] = "ro") -> sqlite3.Connection:
-    """Open the database, read-only unless the mode is ``rw``. It is never created."""
+    """Open the database, read-only unless the mode is ``rw``. It is never created.
+
+    Other modules use it only for what needs SQLite itself: the queries of the model, and the
+    backup.
+    """
     uri = f"{settings.database.absolute().as_uri()}?mode={mode}"
     connection = sqlite3.connect(uri, uri=True)
     connection.execute("PRAGMA foreign_keys=ON")
@@ -70,13 +70,6 @@ def compute_balance(settings: Settings) -> Decimal:
     totals = [select(func.coalesce(func.sum(it), 0)).scalar_subquery() for it in (owed, paid_back)]
     with _open_session(settings) as session:
         return to_money(session.scalars(select(totals[0] + totals[1])).one())
-
-
-def read_schema(settings: Settings) -> str:
-    """Return the CREATE TABLE statements, as they are in the database."""
-    with closing(connect(settings)) as connection:
-        rows = connection.execute("SELECT sql FROM sqlite_master WHERE type = 'table'")
-        return "\n".join(sql for (sql,) in rows)
 
 
 def save_entry(settings: Settings, entry: Expense | Settlement) -> None:

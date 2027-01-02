@@ -84,8 +84,8 @@ service to run or to rent.
 `db.py` uses SQLAlchemy, so its queries also work on Postgres 17, once the tables are changed as below: we tried them.
 Django has an admin page of its own, but the old bot already has one, made with SQLAlchemy. A move to Postgres has to:
 
-- copy the data, add a driver, and let the server open a database that is not a file: `config.py`, `db.py` and the
-  tests;
+- copy the data, add a driver, and let the server open a database that is not a file: `config.py`, `db.py`,
+  `compose.yaml` and the tests;
 - change how the database computes the two shares, in `models.py`. Postgres 17 must store them, and cannot compute one
   from the other. It also needs `BIGINT`: with `INTEGER`, an expense above about 2,147 euros can fail;
 - let the model write SQL for Postgres, with a read-only user and a time limit: `queries.py` and `tools.py`;
