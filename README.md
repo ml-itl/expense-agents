@@ -11,7 +11,7 @@ chats, and one MCP server has the tools. Everything runs in Docker, as three ser
 
 Each chat has its own
 [profile](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways#routing-shared-bot-chats-to-profiles-profile_routes)
-of Hermes, with its own prompt, tools, conversation, model and key:
+of Hermes, with its own prompt, tools and conversation:
 
 | Profile | Chat | Can add |
 |---|---|---|
@@ -24,23 +24,18 @@ tools at `http://mcp:8000/<its name>/mcp`. The model cannot change either of the
 asks for approval, and Hermes shows the question as a card with **Salva** and **Annulla**. Nothing is saved until a
 person answers it.
 
-The model and the key of each chat are in its own env file: `.env.shared`, `.env.reference` and `.env.other`. The other
-settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the same
-for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
+The settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the
+same for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
 
 ## Setup
 
 1. Create a **new** bot with @BotFather, because two programs cannot use the same one. Turn off its privacy mode
    (`/setprivacy`), so that it can read the messages of the group.
-2. Make the env files, then fill them in. The loop writes in each file which chat it is for:
+2. Fill in the settings. `.env` is the only file to fill in:
 
    ```bash
-   cp .env.example .env
-   for chat in shared reference other; do sed "s/^EXPENSE_CHAT=/&$chat/" .env.chat.example > .env.$chat; done
-   chmod 600 .env .env.shared .env.reference .env.other
+   cp .env.example .env && chmod 600 .env
    ```
-
-   The agent does not start if a chat has no model or no key, and `docker compose logs agent` says which one.
 
 3. Make a copy of the database of the old bot, with the command in its README under "Data". Save it in the folder of
    `BACKUP_PATH` as `expenses.db`.
@@ -80,15 +75,14 @@ The agent can send the conversations to [Langfuse](https://langfuse.com), a tool
 trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost. Of
 what the model read, there are only the last 12 messages, so in a long chat the prompt is missing.
 
-To turn it on for a chat, make a project in Langfuse, put its keys in the env file of the chat, and run
-`docker compose up -d --force-recreate`. The three chats can share a project: each one is an environment there,
-`shared`, `reference` or `other`. A chat without keys sends nothing, and the log says so. If traces do not arrive, look
-for `Failed to export` or `NOT be emitted` in `docker compose logs agent`.
+To turn it on, make a project in Langfuse, put its keys in `.env`, and run `docker compose up -d --force-recreate`. Each
+chat is an environment there: `shared`, `reference` or `other`. Without keys nothing is sent, and the log says so. If
+traces do not arrive, look for `Failed to export` or `NOT be emitted` in `docker compose logs agent`.
 
-Traces leave this computer, and they have the messages in them, with names and amounts. To leave the texts out, set
-`HERMES_LANGFUSE_CAPTURE=metadata` in `.env`, for all the chats together: in the env file of a chat it does nothing. To
-keep everything at home, run Langfuse yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the
-address starts with `http://host.docker.internal`, because `localhost` is the container of the agent.
+Traces leave this computer, and they have the messages in them, with names and amounts, also those of the private chats.
+To leave the texts out, set `HERMES_LANGFUSE_CAPTURE=metadata` in `.env`. To keep everything at home, run Langfuse
+yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the address starts with
+`http://host.docker.internal`, because `localhost` is the container of the agent.
 
 ## Data
 
@@ -104,7 +98,8 @@ address starts with `http://host.docker.internal`, because `localhost` is the co
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in the volume of the agent. `docker compose down -v` deletes it.
+- Hermes keeps the conversations in the volume of the agent, with a copy of the keys of OpenRouter and Langfuse.
+  `docker compose down -v` deletes it.
 
 ## Good to know
 

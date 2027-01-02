@@ -1,5 +1,5 @@
 # The settings of Hermes for each chat, the same for the three profiles. What only one of them has
-# is in its env file, which also fills in the ${NAMES}. Those of the bot are in gateway.yaml.
+# is in compose.yaml, which also fills in the ${NAMES}. Those of the bot are in gateway.yaml.
 
 _config_version: 69  # of Hermes, so it does not try to convert this file
 
@@ -24,7 +24,7 @@ platform_toolsets:
 tools:
   tool_search: {enabled: "off"}  # show them to the model directly
 plugins:
-  enabled: [traces/langfuse]  # for the chats that have its keys in their env file
+  enabled: [traces/langfuse]  # sends nothing without its keys in .env
 security:
   allow_lazy_installs: false  # no downloads of plugins that we do not use
 

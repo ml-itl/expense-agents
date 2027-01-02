@@ -1,6 +1,5 @@
 # Start: docker compose up --build -d
-# All settings that change are in .env, and in one file for each chat: .env.shared, .env.reference and
-# .env.other.
+# All settings that change are in .env.
 
 name: ${COMPOSE_PROJECT_NAME:-expense-agents}
 
@@ -49,18 +48,7 @@ services:
     <<: *service
     build: ./agents
     image: expense-agents-hermes
-    # Compose cannot check the files of the chats. Without a model, Hermes would choose one by itself.
-    command:
-      - sh
-      - -c
-      - |
-        for chat in shared reference other; do
-          for line in "EXPENSE_CHAT=$$chat$$" "MODEL=." "OPENROUTER_API_KEY=."; do
-            grep -q "^$$line" /opt/data/profiles/$$chat/.env ||
-              { echo ".env.$$chat: $${line%%=*} is blank or wrong"; exit 1; }
-          done
-        done
-        exec hermes gateway run
+    command: gateway run
     depends_on:
       mcp:
         condition: service_healthy
@@ -71,10 +59,7 @@ services:
       TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
       TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
       TZ: *timezone
-      HERMES_LANGFUSE_CAPTURE: ${HERMES_LANGFUSE_CAPTURE:-}  # has no effect in the files of the chats
-      # The owner of the files of the chats, which nobody else can read.
-      HERMES_UID: ${APP_UID:-1000}
-      HERMES_GID: ${APP_GID:-1000}
+      HERMES_LANGFUSE_CAPTURE: ${HERMES_LANGFUSE_CAPTURE:-}  # the plugin reads it only from here
     volumes:
       - agent:/opt/data
       - ./agents/gateway.yaml:/opt/data/config.yaml:ro
@@ -131,6 +116,27 @@ volumes:
 # The .env of each profile, because a profile does not see the variables of the container. After a
 # change, Compose needs --force-recreate.
 configs:
-  shared: {file: .env.shared}
-  reference: {file: .env.reference}
-  other: {file: .env.other}
+  shared:
+    content: |
+      EXPENSE_CHAT=shared
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
+  reference:
+    content: |
+      EXPENSE_CHAT=reference
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
+  other:
+    content: |
+      EXPENSE_CHAT=other
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+      HERMES_LANGFUSE_PUBLIC_KEY=${HERMES_LANGFUSE_PUBLIC_KEY:-}
+      HERMES_LANGFUSE_SECRET_KEY=${HERMES_LANGFUSE_SECRET_KEY:-}
+      HERMES_LANGFUSE_BASE_URL=${HERMES_LANGFUSE_BASE_URL:-}
