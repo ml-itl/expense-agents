@@ -1,27 +1,36 @@
 # Expense agents
 
-The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). Three agents, each with its
-own Telegram bot, and one MCP server with their tools. Everything runs in Docker, as five services:
+The expense bot rebuilt on [Hermes Agent](https://github.com/NousResearch/hermes-agent). One Telegram bot serves three
+chats, and one MCP server has the tools. Everything runs in Docker, as three services:
 
-| Service | What it does | Can add |
+| Service | What it does |
+|---|---|
+| `mcp` | `expense-mcp/`: the tools, and the daily backup |
+| `agent` | Hermes, which answers in the three chats |
+| `admin` | Page to correct expenses and edit categories, from the old bot |
+
+Each chat has its own
+[profile](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways#routing-shared-bot-chats-to-profiles-profile_routes)
+of Hermes, with its own prompt, tools and conversation:
+
+| Profile | Chat | Can add |
 |---|---|---|
-| `mcp` | `expense-mcp/`: the tools of the agents, and the daily backup | |
-| `shared` | Agent of the group | Shared expenses, paybacks |
-| `reference` | Agent of the private chat of the reference person | Personal expenses |
-| `other` | Agent of the private chat of the other person | Personal expenses |
-| `admin` | Page to correct expenses and edit categories, from the old bot | Everything |
+| `shared` | The group | Shared expenses, paybacks |
+| `reference` | Private chat of the reference person | Personal expenses |
+| `other` | Private chat of the other person | Personal expenses |
 
-An agent reaches its tools at `http://mcp:8000/<its name>/mcp`. The address decides the chat, and the model cannot
-change it. Before saving, the server itself asks for approval, and Hermes shows the question as a card with **Salva**
-and **Annulla**. Nothing is saved until a person answers it.
+Telegram sends the ID of the chat with every message, and Hermes uses it to choose the profile. A profile reaches its
+tools at `http://mcp:8000/<its name>/mcp`. The model cannot change either of them. Before saving, the server itself
+asks for approval, and Hermes shows the question as a card with **Salva** and **Annulla**. Nothing is saved until a
+person answers it.
 
-The settings of Hermes are in `agents/`: `config.yaml` is the same for all, `group.md` and `private.md` are the
-prompts, and `locales/` has our words for the cards.
+The settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the
+same for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
 
 ## Setup
 
-1. Create three **new** bots with @BotFather. Turn off the privacy mode of the one for the group (`/setprivacy`), so
-   that it can read the messages there. Two programs cannot use the same bot.
+1. Create a **new** bot with @BotFather, because two programs cannot use the same one. Turn off its privacy mode
+   (`/setprivacy`), so that it can read the messages of the group.
 2. Fill in the settings. `.env` is the only file to fill in:
 
    ```bash
@@ -45,11 +54,12 @@ prompts, and `locales/` has our words for the cards.
    docker compose logs -f
    ```
 
-The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
-group.
+The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
+with it.
 
-After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/`, run
-`docker compose up --build -d`. To stop, run `docker compose down`.
+After a change to `.env` or `agents/`, run `docker compose up -d --force-recreate`: without the option, the agent can
+keep the old model or key. After a change to `expense-mcp/`, run `docker compose up --build -d`. To stop, run
+`docker compose down`.
 
 ## Admin page
 
@@ -73,7 +83,8 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in one volume per agent. `docker compose down -v` deletes those.
+- Hermes keeps the conversations in the volume of the agent, with a copy of the OpenRouter key.
+  `docker compose down -v` deletes it.
 
 ## Good to know
 
@@ -81,7 +92,9 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   `/stop`. Several expenses in one message give one card after the other.
 - Writing "no" or "annulla" also cancels an open card. Writing "ok" or "sì" does not save it, but `/approve` and
   a message with only 👍 do, and Hermes has no setting for that.
-- Open cards are lost when an agent restarts. Nothing is saved, and the old buttons say so.
+- When the agent restarts, the three chats stop together, and open cards are lost. Nothing is saved, and the old
+  buttons say so.
+- A chat without a route in `agents/gateway.yaml` has no tools and no model, so it cannot save anything.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
 - Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the

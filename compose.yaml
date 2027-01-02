@@ -10,21 +10,6 @@ x-service: &service
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 
-x-agent: &agent
-  <<: *service
-  # Hermes changes daily: test again before changing the version.
-  image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
-  command: gateway run
-  depends_on:
-    mcp:
-      condition: service_healthy
-
-# What only one agent has is under its name, below. agents/config.yaml is the same for all.
-x-agent-env: &agent-env
-  MODEL: ${MODEL:?set MODEL}
-  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
-  TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
-
 x-locked: &locked
   <<: *service
   user: "${APP_UID:-1000}:${APP_GID:-1000}"
@@ -43,7 +28,7 @@ services:
       BACKUP_DIR: /backups
       REFERENCE_PERSON_NAME: &reference-name "${REFERENCE_PERSON_NAME:?set REFERENCE_PERSON_NAME}"
       OTHER_PERSON_NAME: &other-name "${OTHER_PERSON_NAME:?set OTHER_PERSON_NAME}"
-      TZ: *timezone
+      TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
     volumes:
       - expenses:/data
       - type: bind
@@ -58,48 +43,39 @@ services:
       start_period: 60s
       start_interval: 1s
 
-  shared:
-    <<: *agent
+  # One bot for the three chats. Each chat is a profile of Hermes, chosen by its ID in agents/gateway.yaml.
+  agent:
+    <<: *service
+    # Hermes changes daily: test again before changing the version.
+    image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
+    command: gateway run
+    depends_on:
+      mcp:
+        condition: service_healthy
     environment:
-      <<: *agent-env
-      EXPENSE_CHAT: shared
-      TELEGRAM_BOT_TOKEN: ${SHARED_BOT_TOKEN:?set SHARED_BOT_TOKEN}
-      # Both people, but only in the group: this bot ignores private messages.
-      TELEGRAM_GROUP_ALLOWED_USERS: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID},${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}
+      REFERENCE_PERSON_ID: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID}
+      OTHER_PERSON_ID: ${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
+      TZ: *timezone
     volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
+      - agent:/opt/data
+      - ./agents/gateway.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
-      - ./agents/group.md:/opt/data/SOUL.md:ro
-      - shared:/opt/data
-
-  reference:
-    <<: *agent
-    environment:
-      <<: *agent-env
-      EXPENSE_CHAT: reference
-      TELEGRAM_BOT_TOKEN: ${REFERENCE_BOT_TOKEN:?set REFERENCE_BOT_TOKEN}
-      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${REFERENCE_PERSON_ID}  # their private chat, so no group
-    volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
-      - ./agents/locales:/opt/data/locales:ro
-      - ./agents/private.md:/opt/data/SOUL.md:ro
-      - reference:/opt/data
-
-  other:
-    <<: *agent
-    environment:
-      <<: *agent-env
-      EXPENSE_CHAT: other
-      TELEGRAM_BOT_TOKEN: ${OTHER_BOT_TOKEN:?set OTHER_BOT_TOKEN}
-      TELEGRAM_ALLOWED_USERS: ${OTHER_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${OTHER_PERSON_ID}  # their private chat, so no group
-    volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
-      - ./agents/locales:/opt/data/locales:ro
-      - ./agents/private.md:/opt/data/SOUL.md:ro
-      - other:/opt/data
+      - ./agents/config.yaml:/opt/data/profiles/shared/config.yaml:ro
+      - ./agents/group.md:/opt/data/profiles/shared/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/shared/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/reference/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/reference/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/reference/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/other/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/other/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/other/locales:ro
+    configs:
+      - {source: shared, target: /opt/data/profiles/shared/.env}
+      - {source: reference, target: /opt/data/profiles/reference/.env}
+      - {source: other, target: /opt/data/profiles/other/.env}
 
   # The page of the old bot, built from its folder.
   admin:
@@ -133,7 +109,24 @@ volumes:
   expenses:
     name: ${COMPOSE_PROJECT_NAME:-expense-agents}_expenses
     external: true
-  # The conversations of each agent.
+  # The conversations of the agent.
+  agent:
+
+# The .env of each profile, because a profile does not see the variables of the container. After a
+# change, Compose needs --force-recreate.
+configs:
   shared:
+    content: |
+      EXPENSE_CHAT=shared
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
   reference:
+    content: |
+      EXPENSE_CHAT=reference
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
   other:
+    content: |
+      EXPENSE_CHAT=other
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
