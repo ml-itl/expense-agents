@@ -1,8 +1,13 @@
 import sqlite3
 from contextlib import closing
+from datetime import date
+from decimal import Decimal
 
 import pytest
 
+from expense_mcp.config import Settings
+from expense_mcp.db import find_subcategory, save_entry
+from expense_mcp.models import Expense
 from tests.fakes import GROCERIES, PAYBACK, PERSONAL, Chat
 
 # Rounding
@@ -37,6 +42,24 @@ def test_card_and_database_use_the_same_share_factor(env, database, read):
     phone.call("add_shared_expense", **GROCERIES | {"amount": 30_000})
     assert phone.cards[0].endswith("Anna 9.999,00 / Bruno 20.001,00")
     assert read("SELECT share_reference, share_other FROM expenses") == [(9999, 20001)]
+
+
+# Saving
+
+
+def test_expense_can_be_read_after_it_is_saved(env):
+    settings = Settings.from_env(env)
+    expense = Expense(
+        person="other",
+        amount=Decimal("42.50"),
+        occurred_on=date(2027, 1, 2),
+        subcategory=find_subcategory(settings, "Hobby"),
+        share_factor=Decimal(0),
+        description="Colori",
+    )
+    save_entry(settings, expense)
+    assert expense.amount == Decimal("42.50")
+    assert expense.subcategory.name == "Hobby"
 
 
 # Failures

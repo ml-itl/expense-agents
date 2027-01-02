@@ -94,11 +94,11 @@ def save_entry(settings: Settings, entry: Expense | Settlement) -> None:
 
 
 def _open_session(settings: Settings, mode: Literal["ro", "rw"] = "ro") -> Session:
-    """Open a session of SQLAlchemy. What it reads can be used after it is closed."""
+    """Open a session of SQLAlchemy. What it reads or saves can be used after it is closed."""
     engine = create_engine(
         "sqlite://",
         creator=lambda: connect(settings, mode),
         poolclass=NullPool,
         hide_parameters=True,  # an error in the log does not show what was being saved
     )
-    return Session(engine)
+    return Session(engine, expire_on_commit=False)
