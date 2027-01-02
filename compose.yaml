@@ -43,7 +43,7 @@ services:
       start_period: 60s
       start_interval: 1s
 
-  # One bot for the group and for the private chat of each person.
+  # One bot for the three chats. Each chat is a profile of Hermes, chosen by its ID in agents/gateway.yaml.
   agent:
     <<: *service
     # Hermes changes daily: test again before changing the version.
@@ -53,18 +53,29 @@ services:
       mcp:
         condition: service_healthy
     environment:
-      MODEL: ${MODEL:?set MODEL}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
-      TZ: *timezone
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}
-      # Both people, in private and in this group only.
-      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID},${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
-      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}
+      REFERENCE_PERSON_ID: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID}
+      OTHER_PERSON_ID: ${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
+      TZ: *timezone
     volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
-      - ./agents/locales:/opt/data/locales:ro
-      - ./agents/prompt.md:/opt/data/SOUL.md:ro
       - agent:/opt/data
+      - ./agents/gateway.yaml:/opt/data/config.yaml:ro
+      - ./agents/locales:/opt/data/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/shared/config.yaml:ro
+      - ./agents/group.md:/opt/data/profiles/shared/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/shared/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/reference/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/reference/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/reference/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/other/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/other/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/other/locales:ro
+    configs:
+      - {source: shared, target: /opt/data/profiles/shared/.env}
+      - {source: reference, target: /opt/data/profiles/reference/.env}
+      - {source: other, target: /opt/data/profiles/other/.env}
 
   # The page of the old bot, built from its folder.
   admin:
@@ -100,3 +111,22 @@ volumes:
     external: true
   # The conversations of the agent.
   agent:
+
+# The .env of each profile, because a profile does not see the variables of the container. After a
+# change, Compose needs --force-recreate.
+configs:
+  shared:
+    content: |
+      EXPENSE_CHAT=shared
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+  reference:
+    content: |
+      EXPENSE_CHAT=reference
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}
+  other:
+    content: |
+      EXPENSE_CHAT=other
+      MODEL=${MODEL:?set MODEL}
+      OPENROUTER_API_KEY=${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY}

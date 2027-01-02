@@ -12,15 +12,12 @@ from expense_mcp.tools import build_server
 PROTOCOLS = ["auto", "legacy"]  # the newest one and the one before ask in different ways
 
 PERSONAL = {
-    "kind": "personal",
     "amount": 16.98,
     "subcategory": "Hobby",
-    "payer": "Anna",
     "occurred_on": "2027-01-01",
     "description": "Libreria",
 }
 GROCERIES = {
-    "kind": "shared",
     "amount": 42.5,
     "subcategory": "Supermercato",
     "payer": "Anna",
@@ -36,9 +33,9 @@ type Tap = Literal["accept", "decline", "cancel"]
 class Chat:
     """A chat that calls tools as Hermes does, and taps every card in the same way."""
 
-    def __init__(self, env, tap: Tap = "accept", protocol="auto", url=None):
+    def __init__(self, env, chat="shared", tap: Tap = "accept", protocol="auto", url=None):
         settings = Settings.from_env(env)
-        self.server = f"{url}/mcp" if url else build_server(settings)
+        self.server = f"{url}/{chat}/mcp" if url else build_server(settings, chat)
         self.tap = tap
         self.protocol = protocol
         self.cards = []

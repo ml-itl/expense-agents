@@ -1,1 +1,1 @@
-"""MCP server with the expense tools of the agent."""
+"""MCP server with the expense tools of each chat."""

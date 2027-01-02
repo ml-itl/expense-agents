@@ -7,11 +7,10 @@ from expense_mcp.config import CURRENCY, REFERENCE, Settings
 from expense_mcp.db import Expense, Settlement, split_amount
 
 
-def render_personal_expense(settings: Settings, expense: Expense) -> str:
-    """Describe a personal expense that waits for approval, and say whose it is."""
-    owner = settings.reference if expense.person == REFERENCE else settings.other
+def render_personal_expense(expense: Expense) -> str:
+    """Describe a personal expense that waits for approval."""
     return (
-        f"🔒 PERSONALE di {owner}\n{_format_subject(expense)}\n"
+        f"🔒 PERSONALE\n{_format_subject(expense)}\n"
         f"{_format_price(expense.amount, expense.occurred_on)}"
     )
 

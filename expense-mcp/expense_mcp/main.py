@@ -1,4 +1,4 @@
-"""Start the server: read the settings, and listen to the agent."""
+"""Start the server: read the settings, and listen to the agents."""
 
 import logging
 

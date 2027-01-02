@@ -1,0 +1,36 @@
+# The Telegram bot: who gets an answer, and from which profile. A profile is one chat with its own
+# prompt, tools and conversation. Its settings are in config.yaml.
+# compose.yaml fills in the ${NAMES}.
+
+_config_version: 69  # of Hermes, so it does not try to convert this file
+
+gateway:
+  multiplex_profiles: true
+  # Telegram sends the ID of the chat with every message, and the model cannot change it.
+  profile_routes:
+    - {name: group, platform: telegram, chat_id: "${TELEGRAM_ALLOWED_CHATS}", profile: shared}
+    # The ID of a private chat is the one of the person.
+    - {name: reference person, platform: telegram, chat_id: "${REFERENCE_PERSON_ID}", profile: reference}
+    - {name: other person, platform: telegram, chat_id: "${OTHER_PERSON_ID}", profile: other}
+  platforms:
+    telegram:
+      gateway_restart_notification: false
+      extra:
+        rich_messages: true  # real tables
+        # Nobody is an admin: these are the only commands. The buttons need the first two.
+        allow_admin_from: []
+        user_allowed_commands: &commands [approve, deny, new, stop]
+        group_allow_admin_from: []
+        group_user_allowed_commands: *commands
+telegram:
+  require_mention: false
+unauthorized_dm_behavior: ignore
+group_sessions_per_user: false  # one conversation for both people
+
+# A chat without a route ends up here, with no tools and no model.
+platform_toolsets:
+  telegram: []
+security:
+  allow_lazy_installs: false  # no downloads of plugins that we do not use
+display:
+  language: it
