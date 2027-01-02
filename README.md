@@ -122,7 +122,7 @@ Django has an admin page of its own, but the old bot already has one, made with 
 
 ## Good to know
 
-- An open card holds up its chat: later messages wait until someone taps, 10 minutes pass, or someone writes
+- An open card holds up its chat: later messages wait until someone taps, 2 minutes pass, or someone writes
   `/stop`. Several expenses in one message give one card after the other.
 - Writing "no" or "annulla" also cancels an open card. Writing "ok" or "sì" does not save it, but `/approve` and
   a message with only 👍 do, and Hermes has no setting for that.

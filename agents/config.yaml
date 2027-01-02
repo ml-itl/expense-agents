@@ -11,13 +11,13 @@ mcp_servers:
   expenses:
     url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"  # decides which tools this chat has
     tools: {resources: false, prompts: false}  # only our own tools
-    elicitation: {timeout: 600}
-    timeout: 700  # longer, so the card always ends first
+    elicitation: {timeout: 120}
+    timeout: 220  # longer, so the card always ends first
 mcp_discovery_timeout: 30  # seconds the first message waits for the tools, 5 by default
 
 approvals:
   # Seconds a card stays open, at most the elicitation timeout above. Meanwhile the chat waits.
-  timeout: 600
+  timeout: 120
 
 platform_toolsets:
   telegram: [expenses]  # only the tools of our server: no terminal, files or web
