@@ -48,8 +48,8 @@ prompts, and `locales/` has our words for the cards.
 The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
 group.
 
-After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/`, run
-`docker compose up --build -d`. To stop, run `docker compose down`.
+After a change to `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`. If a prompt changed,
+also write `/new` in each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
 
 ## Admin page
 
@@ -101,16 +101,17 @@ chats, `_add_read_tools` for all. To add a tool:
 2. Add its name to the lists in `tests/test_tools.py`. If it saves something, also add it to
    `test_nothing_is_saved_without_approval`.
 3. If the prompts in `agents/` say that the agent cannot do it, change them.
-4. Run `docker compose up --build -d --force-recreate`. An agent reads the list of tools only when it starts.
+4. Run `docker compose up --build -d --force-recreate`, because an agent reads the list of tools only when it starts.
+   `docker compose exec shared hermes mcp test expenses` shows the tools that our server offers to an agent.
 
 **Hermes** decides which servers, and which of its own tools, an agent can use. This is in `agents/config.yaml`. For
-example, with only one of our tools, another server, and the toolset `web` of Hermes:
+example, these lines take away `query_expenses`, and add another server and the toolset `web` of Hermes. Change the
+lines that are already in the file and add only the new ones, because a repeated name is a formatting error:
 
 ```yaml
 mcp_servers:
-  expenses:
-    url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"
-    tools: {resources: false, prompts: false, include: [get_balance]}
+  expenses:  # keep its other lines
+    tools: {resources: false, prompts: false, exclude: [query_expenses]}
   maps:
     url: "http://maps:8000/mcp"
     tools: {resources: false, prompts: false}
@@ -119,18 +120,19 @@ platform_toolsets:
 ```
 
 - Always keep `expenses` in the last list. If the list names only another server, the agent loses our tools.
-- Some toolsets need a key, as an environment variable of the agent.
+- Some toolsets need a key. The agent must get it in the same way as `OPENROUTER_API_KEY`.
 - The file is the same for the three agents. To change only one of them, make a copy of the file, and mount the copy for
   that agent in `compose.yaml`.
-- **Never add `terminal` or `code_execution`.** A command can call our server directly, and save without a card, also in
-  the chat of the other person. Our cards do not cover the tools of Hermes or of other servers either.
-- **If the file has a formatting error, Hermes ignores all of it and starts with its own tools, `terminal` included.**
-  So check it after every change:
+- **Never add a toolset that can run commands or write files**, such as `terminal`, `code_execution`, `file`,
+  `debugging`, `coding` and all those that start with `hermes-`. With them, an agent can call our server directly, and
+  save without a card, also in the chat of the other person. Our cards do not cover the tools of Hermes or of other
+  servers either.
+- **Check the file after every change.** If it has a formatting error, Hermes still starts, with an old copy of some
+  settings and its own defaults for the others. At the first start there is no copy, so `terminal` is on. This must
+  print nothing:
 
   ```bash
-  docker compose up -d --force-recreate
-  docker compose exec shared hermes config check
-  docker compose exec shared hermes mcp test expenses  # the tools that our server offers to this agent
+  docker compose exec shared hermes config check 2>&1 | grep -E "✗|⚠"
   ```
 
 ## Development
