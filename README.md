@@ -135,6 +135,30 @@ Django has an admin page of its own, but the old bot already has one, made with 
   the data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
 
+## Tools of a chat
+
+Two places decide what the agent can do in a chat:
+
+- **Our server** decides which of our tools each chat has, in `expense-mcp/expense_mcp/tools.py`: `_add_shared_tools`
+  for the group, `_add_personal_tools` for both private chats, `_add_read_tools` for all.
+- **Hermes** decides which servers, and which of its own tools, the chats can use, in `agents/config.yaml`:
+  `mcp_servers` and `platform_toolsets`. Today they have only our server.
+
+**Never add a toolset that can run commands or write files**, such as `terminal`, `code_execution` or `file`. With them,
+the agent can call our server directly, and save without a card, also in the chat of the other person. It can also read
+the conversations of all the chats, and the keys.
+
+**Check both files of settings after every change.** With a repeated or misspelled name in one of them, Hermes still
+starts, and can turn on its own tools, `terminal` included:
+
+```bash
+# agents/config.yaml: the first must print nothing, the second only the toolsets that you added
+docker compose exec agent hermes -p shared config check | grep -E "✗|⚠"
+docker compose exec agent hermes -p shared tools list --platform telegram | grep "✓"
+# agents/gateway.yaml: must print nothing
+docker compose exec agent hermes tools list --platform telegram | grep "✓"
+```
+
 ## Development
 
 The server is a Python project of its own, in `expense-mcp/`. In `expense-mcp/expense_mcp/`:
