@@ -1,5 +1,5 @@
-# The settings of Hermes, the same for the three agents. What only one of them has is in
-# compose.yaml and in its env file, which also fill in the ${NAMES}.
+# The settings of Hermes for each chat, the same for the three profiles. What only one of them has
+# is in its env file, which also fills in the ${NAMES}. Those of the bot are in gateway.yaml.
 
 _config_version: 69  # of Hermes, so it does not try to convert this file
 
@@ -9,7 +9,7 @@ model:
 
 mcp_servers:
   expenses:
-    url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"  # decides which tools this agent has
+    url: "http://mcp:8000/${EXPENSE_CHAT}/mcp"  # decides which tools this chat has
     tools: {resources: false, prompts: false}  # only our own tools
     elicitation: {timeout: 600}
     timeout: 700  # longer, so the card always ends first
@@ -23,29 +23,12 @@ platform_toolsets:
   telegram: [expenses]  # only the tools of our server: no terminal, files or web
 tools:
   tool_search: {enabled: "off"}  # show them to the model directly
-plugins:
-  enabled: [traces/langfuse]  # for the agents that have its keys in their env file
 security:
   allow_lazy_installs: false  # no downloads of plugins that we do not use
 
-# Who can write, and where, is in the env file of each agent, and in compose.yaml for the private ones.
 gateway:
   message_timestamps:
     enabled: true  # the model needs the day, for "today" and "yesterday"
-  platforms:
-    telegram:
-      gateway_restart_notification: false
-      extra:
-        rich_messages: true  # real tables
-        # Nobody is an admin: these are the only commands. The buttons need the first two.
-        allow_admin_from: []
-        user_allowed_commands: &commands [approve, deny, new, stop]
-        group_allow_admin_from: []
-        group_user_allowed_commands: *commands
-telegram:
-  require_mention: false
-unauthorized_dm_behavior: ignore
-group_sessions_per_user: false  # one conversation for both people
 
 display:
   language: it

@@ -1,6 +1,6 @@
 # Start: docker compose up --build -d
-# All settings that change are in .env, and in one file for each agent: .env.shared, .env.reference
-# and .env.other.
+# All settings that change are in .env, and in one file for each chat: .env.shared, .env.reference and
+# .env.other.
 
 name: ${COMPOSE_PROJECT_NAME:-expense-agents}
 
@@ -10,27 +10,6 @@ x-service: &service
   logging:
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
-
-x-agent: &agent
-  <<: *service
-  image: expense-agents-hermes  # built under shared
-  pull_policy: never
-  # Compose cannot check an env file. Without a value, Hermes would stay silent, work in any group, or
-  # choose a model by itself.
-  command:
-    - sh
-    - -c
-    - >-
-      : "$${TELEGRAM_BOT_TOKEN:?is blank}" "$${TELEGRAM_ALLOWED_CHATS:?is blank}"
-      "$${MODEL:?is blank}" "$${OPENROUTER_API_KEY:?is blank}" && exec hermes gateway run
-  depends_on:
-    mcp:
-      condition: service_healthy
-
-# What only one agent has is under its name, below, and in its env file. agents/config.yaml is the
-# same for all.
-x-agent-env: &agent-env
-  TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
 
 x-locked: &locked
   <<: *service
@@ -50,7 +29,7 @@ services:
       BACKUP_DIR: /backups
       REFERENCE_PERSON_NAME: &reference-name "${REFERENCE_PERSON_NAME:?set REFERENCE_PERSON_NAME}"
       OTHER_PERSON_NAME: &other-name "${OTHER_PERSON_NAME:?set OTHER_PERSON_NAME}"
-      TZ: *timezone
+      TZ: &timezone "${TIMEZONE:-Europe/Rome}"  # decides what "today" is
     volumes:
       - expenses:/data
       - type: bind
@@ -65,47 +44,53 @@ services:
       start_period: 60s
       start_interval: 1s
 
-  shared:
-    <<: *agent
-    build: ./agents  # only here: three builds of one image would restart agents that did not change
-    env_file: .env.shared
+  # One bot for the three chats. Each chat is a profile of Hermes, chosen by its ID in agents/gateway.yaml.
+  agent:
+    <<: *service
+    # Hermes changes daily: test again before changing the version.
+    image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
+    # Compose cannot check the files of the chats. Without a model, Hermes would choose one by itself.
+    command:
+      - sh
+      - -c
+      - |
+        for chat in shared reference other; do
+          for line in "EXPENSE_CHAT=$$chat$$" "MODEL=." "OPENROUTER_API_KEY=."; do
+            grep -q "^$$line" /opt/data/profiles/$$chat/.env ||
+              { echo ".env.$$chat: $${line%%=*} is blank or wrong"; exit 1; }
+          done
+        done
+        exec hermes gateway run
+    depends_on:
+      mcp:
+        condition: service_healthy
     environment:
-      <<: *agent-env
-      EXPENSE_CHAT: shared
-      HERMES_LANGFUSE_ENV: shared  # tells the traces of the agents apart
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}
+      REFERENCE_PERSON_ID: ${REFERENCE_PERSON_ID:?set REFERENCE_PERSON_ID}
+      OTHER_PERSON_ID: ${OTHER_PERSON_ID:?set OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_USERS: ${REFERENCE_PERSON_ID},${OTHER_PERSON_ID}
+      TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_GROUP_ID:?set TELEGRAM_GROUP_ID}  # no other group
+      TZ: *timezone
+      # The owner of the files of the chats, which nobody else can read.
+      HERMES_UID: ${APP_UID:-1000}
+      HERMES_GID: ${APP_GID:-1000}
     volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
+      - agent:/opt/data
+      - ./agents/gateway.yaml:/opt/data/config.yaml:ro
       - ./agents/locales:/opt/data/locales:ro
-      - ./agents/group.md:/opt/data/SOUL.md:ro
-      - shared:/opt/data
-
-  reference:
-    <<: *agent
-    env_file: .env.reference
-    environment:
-      <<: *agent-env
-      EXPENSE_CHAT: reference
-      HERMES_LANGFUSE_ENV: reference
-      TELEGRAM_ALLOWED_CHATS: &no-group none  # it has no effect on private chats
-    volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
-      - ./agents/locales:/opt/data/locales:ro
-      - ./agents/private.md:/opt/data/SOUL.md:ro
-      - reference:/opt/data
-
-  other:
-    <<: *agent
-    env_file: .env.other
-    environment:
-      <<: *agent-env
-      EXPENSE_CHAT: other
-      HERMES_LANGFUSE_ENV: other
-      TELEGRAM_ALLOWED_CHATS: *no-group
-    volumes:
-      - ./agents/config.yaml:/opt/data/config.yaml:ro
-      - ./agents/locales:/opt/data/locales:ro
-      - ./agents/private.md:/opt/data/SOUL.md:ro
-      - other:/opt/data
+      - ./agents/config.yaml:/opt/data/profiles/shared/config.yaml:ro
+      - ./agents/group.md:/opt/data/profiles/shared/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/shared/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/reference/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/reference/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/reference/locales:ro
+      - ./agents/config.yaml:/opt/data/profiles/other/config.yaml:ro
+      - ./agents/private.md:/opt/data/profiles/other/SOUL.md:ro
+      - ./agents/locales:/opt/data/profiles/other/locales:ro
+    configs:
+      - {source: shared, target: /opt/data/profiles/shared/.env}
+      - {source: reference, target: /opt/data/profiles/reference/.env}
+      - {source: other, target: /opt/data/profiles/other/.env}
 
   # The page of the old bot, built from its folder.
   admin:
@@ -139,7 +124,12 @@ volumes:
   expenses:
     name: ${COMPOSE_PROJECT_NAME:-expense-agents}_expenses
     external: true
-  # The conversations of each agent.
-  shared:
-  reference:
-  other:
+  # The conversations of the agent.
+  agent:
+
+# The .env of each profile, because a profile does not see the variables of the container. After a
+# change, Compose needs --force-recreate.
+configs:
+  shared: {file: .env.shared}
+  reference: {file: .env.reference}
+  other: {file: .env.other}
