@@ -1,5 +1,5 @@
 # The settings of Hermes for each chat, the same for the three profiles. What only one of them has
-# is in compose.yaml, which also fills in the ${NAMES}. Those of the bot are in gateway.yaml.
+# is in its env file, which also fills in the ${NAMES}. Those of the bot are in gateway.yaml.
 
 _config_version: 69  # of Hermes, so it does not try to convert this file
 

@@ -11,7 +11,7 @@ chats, and one MCP server has the tools. Everything runs in Docker, as three ser
 
 Each chat has its own
 [profile](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways#routing-shared-bot-chats-to-profiles-profile_routes)
-of Hermes, with its own prompt, tools and conversation:
+of Hermes, with its own prompt, tools, conversation, model and key:
 
 | Profile | Chat | Can add |
 |---|---|---|
@@ -24,18 +24,23 @@ tools at `http://mcp:8000/<its name>/mcp`. The model cannot change either of the
 asks for approval, and Hermes shows the question as a card with **Salva** and **Annulla**. Nothing is saved until a
 person answers it.
 
-The settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the
-same for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
+The model and the key of each chat are in its own env file: `.env.shared`, `.env.reference` and `.env.other`. The other
+settings of Hermes are in `agents/`: `gateway.yaml` has the bot and the chat of each profile, `config.yaml` is the same
+for the three profiles, `group.md` and `private.md` are the prompts, and `locales/` has our words for the cards.
 
 ## Setup
 
 1. Create a **new** bot with @BotFather, because two programs cannot use the same one. Turn off its privacy mode
    (`/setprivacy`), so that it can read the messages of the group.
-2. Fill in the settings. `.env` is the only file to fill in:
+2. Make the env files, then fill them in. The loop writes in each file which chat it is for:
 
    ```bash
-   cp .env.example .env && chmod 600 .env
+   cp .env.example .env
+   for chat in shared reference other; do sed "s/^EXPENSE_CHAT=/&$chat/" .env.chat.example > .env.$chat; done
+   chmod 600 .env .env.shared .env.reference .env.other
    ```
+
+   The agent does not start if a chat has no model or no key, and `docker compose logs agent` says which one.
 
 3. Make a copy of the database of the old bot, with the command in its README under "Data". Save it in the folder of
    `BACKUP_PATH` as `expenses.db`.
@@ -57,9 +62,9 @@ same for the three profiles, `group.md` and `private.md` are the prompts, and `l
 The agent needs about a minute. Then add the bot to the group, and each person presses **Start** in their private chat
 with it.
 
-After a change to `.env` or `agents/`, run `docker compose up -d --force-recreate`: without the option, the agent can
-keep the old model or key. After a change to `expense-mcp/`, run `docker compose up --build -d`. To stop, run
-`docker compose down`.
+After a change to an env file, `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`: without
+the last option, the agent can keep the old settings or the old list of tools. If a prompt changed, also write `/new` in
+each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
 
 ## Admin page
 
@@ -83,8 +88,7 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
   docker compose up -d
   ```
 
-- Hermes keeps the conversations in the volume of the agent, with a copy of the OpenRouter key.
-  `docker compose down -v` deletes it.
+- Hermes keeps the conversations in the volume of the agent. `docker compose down -v` deletes it.
 
 ## Good to know
 
