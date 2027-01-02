@@ -74,6 +74,22 @@ each chat, because an open conversation keeps the old one. To stop, run `docker 
 ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 ```
 
+## Traces
+
+The agent can send the conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
+trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost. Of
+what the model read, there are only the last 12 messages, so in a long chat the prompt is missing.
+
+To turn it on for a chat, make a project in Langfuse, put its keys in the env file of the chat, and run
+`docker compose up -d --force-recreate`. The three chats can share a project: each one is an environment there,
+`shared`, `reference` or `other`. A chat without keys sends nothing, and the log says so. If traces do not arrive, look
+for `Failed to export` or `NOT be emitted` in `docker compose logs agent`.
+
+Traces leave this computer, and they have the messages in them, with names and amounts. To leave the texts out, set
+`HERMES_LANGFUSE_CAPTURE=metadata` in `.env`, for all the chats together: in the env file of a chat it does nothing. To
+keep everything at home, run Langfuse yourself and set `HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the
+address starts with `http://host.docker.internal`, because `localhost` is the container of the agent.
+
 ## Data
 
 - The database is in the Docker volume `expense-agents_expenses`, not in a folder: on a Mac, a folder shared with Docker
@@ -101,8 +117,8 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 - A chat without a route in `agents/gateway.yaml` has no tools and no model, so it cannot save anything.
 - When only `mcp` restarts, the first expense after it can fail. The agent says so, and the next one works.
 - There are no Excel files and no scheduled summaries.
-- Hermes changes daily, so `compose.yaml` names an exact version. Before changing it, try the new one on a copy of the
-  data.
+- Hermes changes daily, so `agents/Dockerfile` names an exact version. Before changing it, try the new one on a copy of
+  the data.
 - On a Mac, set Docker Desktop to start when you sign in, and stop the computer from going to sleep.
 
 ## Development
