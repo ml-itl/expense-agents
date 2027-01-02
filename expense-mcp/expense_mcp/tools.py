@@ -7,6 +7,7 @@ it first, then asks the person, and only then runs the tool, which saves that pr
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import (
@@ -22,23 +23,21 @@ from pydantic import BaseModel, Field, StringConstraints
 from expense_mcp.cards import render_personal_expense, render_settlement, render_shared_expense
 from expense_mcp.config import CURRENCY, OTHER, REFERENCE, Role, Settings
 from expense_mcp.db import (
-    MAX_AMOUNT,
-    PERSONAL_FACTOR,
-    Expense,
-    Settlement,
-    Subcategory,
     compute_balance,
     find_subcategory,
     list_subcategories,
     save_entry,
     to_money,
 )
+from expense_mcp.models import MAX_AMOUNT, Expense, Settlement, Subcategory
 from expense_mcp.queries import describe_queries, run_query
 
 # The group, and the private chat of each person, which has the role of its owner.
 type Chat = Literal["shared"] | Role
 SHARED: Literal["shared"] = "shared"
 CHATS: tuple[Chat, ...] = (SHARED, REFERENCE, OTHER)
+# With these factors the payer bears the whole expense, which makes it personal.
+PERSONAL_FACTOR: dict[Role, Decimal] = {REFERENCE: Decimal(1), OTHER: Decimal(0)}
 
 Amount = Annotated[
     float, Field(ge=0.01, lt=MAX_AMOUNT, allow_inf_nan=False, description="Total, as a number")
@@ -105,13 +104,15 @@ def _add_shared_tools(server: MCPServer, settings: Settings) -> None:
             amount=to_money(amount),
             occurred_on=occurred_on,
             subcategory=label,
-            share_factor=label.share_factor,
+            share_factor=label.category.share_factor,
             description=_join_lines(description),
         )
         return Proposal(render_shared_expense(settings, expense), expense)
 
     def propose_settlement(payer: str, amount: float, occurred_on: date) -> Proposal:
-        settlement = Settlement(_get_role(settings, payer), to_money(amount), occurred_on)
+        settlement = Settlement(
+            person=_get_role(settings, payer), amount=to_money(amount), occurred_on=occurred_on
+        )
         return Proposal(render_settlement(settings, settlement), settlement)
 
     @server.tool()

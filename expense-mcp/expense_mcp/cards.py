@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal
 
 from expense_mcp.config import CURRENCY, REFERENCE, Settings
-from expense_mcp.db import Expense, Settlement, split_amount
+from expense_mcp.db import split_amount
+from expense_mcp.models import Expense, Settlement
 
 
 def render_personal_expense(expense: Expense) -> str:
