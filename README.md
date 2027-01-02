@@ -56,8 +56,8 @@ Each agent has its own env file, with its bot, its model and who can write to it
 The agents need about a minute. Then each person presses **Start** in their own bot, and the third bot goes in the
 group.
 
-After a change to `agents/`, run `docker compose up -d --force-recreate`. After a change to `expense-mcp/` or to
-`agents/Dockerfile`, run `docker compose up --build -d`. To stop, run `docker compose down`.
+After a change to `agents/` or `expense-mcp/`, run `docker compose up --build -d --force-recreate`. If a prompt changed,
+also write `/new` in each chat, because an open conversation keeps the old one. To stop, run `docker compose down`.
 
 ## Admin page
 
@@ -70,15 +70,18 @@ ssh -L 8001:127.0.0.1:8001 <user>@<mac-mini>
 ## Traces
 
 An agent can send its conversations to [Langfuse](https://langfuse.com), a tool like LangSmith. Each message becomes a
-trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost.
+trace, with what the model read and wrote, the tools it called, the tokens, the time and an estimate of the cost. Of
+what the model read, there are only the last 12 messages, so in a long chat the prompt is missing.
 
 To turn it on, make a project in Langfuse, put its keys in the env file of the agent, and run `docker compose up -d`.
 The three agents can share a project: each one is an environment there, `shared`, `reference` or `other`. An agent
-without keys sends nothing.
+without keys sends nothing, and its log says so. If traces do not arrive, look for `Failed to export` in
+`docker compose logs`.
 
 Traces leave this computer, and they have the messages in them, with names and amounts. To leave the texts out, set
 `HERMES_LANGFUSE_CAPTURE=metadata`. To keep everything at home, run Langfuse yourself and set
-`HERMES_LANGFUSE_BASE_URL`.
+`HERMES_LANGFUSE_BASE_URL`. If it runs on the same Mac, the address starts with `http://host.docker.internal`, because
+`localhost` is the container of the agent.
 
 ## Data
 

@@ -13,8 +13,7 @@ x-service: &service
 
 x-agent: &agent
   <<: *service
-  build: ./agents
-  image: expense-agents-hermes
+  image: expense-agents-hermes  # built under shared
   # Compose cannot check an env file. Without a value, Hermes would stay silent, work in any group, or
   # choose a model by itself.
   command:
@@ -67,6 +66,7 @@ services:
 
   shared:
     <<: *agent
+    build: ./agents  # only here: three builds of one image would restart agents that did not change
     env_file: .env.shared
     environment:
       <<: *agent-env
